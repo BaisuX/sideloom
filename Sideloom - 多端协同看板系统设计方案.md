@@ -18,7 +18,7 @@
 | 模块 | 功能描述 | 技术实现 |
 |------|----------|----------|
 | 设备管理 | • 自动发现局域网内设备<br>• 手机扫码快速配对<br>• 多设备连接状态监控 | mDNS + WebSocket |
-| 看板引擎 | • 管理多类型看板模板<br>• 动态内容渲染<br>• 定时刷新控制 | React + Electron |
+| 看板引擎 | • 管理多类型看板模板<br>• 动态内容渲染<br>• 定时刷新控制 | Node.js + React（网页管理面板） |
 | 同步中心 | • 清单/文档双向同步<br>• 版本历史管理<br>• 冲突检测与解决 | CRDT算法 + SQLite |
 | API网关 | • 统一RESTful接口<br>• 权限认证管理<br>• 流量监控 | Express.js |
 
@@ -154,3 +154,122 @@ sequenceDiagram
    - 开放开发者生态（自定义看板模板市场）
 
 > **MVP启动建议**：优先实现「文本推送+自动发现」核心链路，用最简功能验证工作流价值，避免过早陷入复杂功能开发。
+
+## 附录：详细设计补充
+
+### A. 核心数据模型
+
+**Kanban（看板）** — 统一结构，差异通过 content 字段承载：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| id | UUID | 唯一标识 |
+| name | string | 显示名称（如"今日待办"） |
+| type | enum | schedule \| task \| note \| custom |
+| content | text | Markdown/JSON，承载具体内容 |
+| config | json | 显示配置（刷新间隔、布局等） |
+| target_device | string? | 目标设备ID，空则推送所有设备 |
+| status | enum | active \| paused \| archived |
+| created_at | timestamp | 创建时间 |
+| updated_at | timestamp | 更新时间 |
+
+**Device（设备）**：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| id | UUID | 唯一标识 |
+| name | string | 设备别名（如"客厅显示器"） |
+| type | enum | phone \| tablet |
+| token | string | 配对凭证，后续请求鉴权 |
+| ip | string | 局域网 IP |
+| status | enum | online \| offline |
+| last_seen | timestamp | 最后在线时间 |
+| paired_at | timestamp | 配对时间 |
+
+**PushRecord（推送记录）**：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| id | UUID | 唯一标识 |
+| kanban_id | UUID → Kanban | 关联看板 |
+| content_snapshot | text | 推送时的内容快照 |
+| version | int | 版本号 |
+| status | enum | pending \| delivered \| failed |
+| pushed_at | timestamp | 推送时间 |
+| delivered_at | timestamp | 送达时间 |
+
+**SyncSnapshot（断连快照）** — 实现"双缓冲机制"：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| id | UUID | 唯一标识 |
+| kanban_id | UUID → Kanban | 关联看板 |
+| content | text | 快照内容 |
+| sequence | int | 最近3条序号（0/1/2） |
+| created_at | timestamp | 快照时间 |
+
+### B. 后台技术栈
+
+| 组件 | 技术栈 | 说明 |
+|------|--------|------|
+| 核心服务 | Node.js + TypeScript | 纯后台进程，无 GUI |
+| 管理面板 | React（SPA） | 内嵌于后台服务的网页管理界面 |
+| 数据库 | SQLite | 本地持久化 |
+| 实时通信 | WebSocket（ws库） | 手机端推送通道 |
+| 设备发现 | mDNS（multicast-dns） | 局域网自动发现 |
+
+### C. MVP API 定义
+
+**REST 接口**：
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | `/api/devices/pair` | 扫码配对设备 |
+| GET | `/api/devices` | 已配对设备列表 |
+| GET | `/api/kanbans` | 看板列表 |
+| POST | `/api/kanbans` | 创建看板 |
+| PUT | `/api/kanbans/:id` | 更新看板内容 |
+| DELETE | `/api/kanbans/:id` | 删除看板 |
+| POST | `/api/kanbans/:id/push` | 推送看板到指定设备 |
+
+**WebSocket 事件**：
+
+| 事件 | 方向 | 说明 |
+|------|------|------|
+| `kanban:update` | 服务→手机 | 看板内容更新推送 |
+| `kanban:ack` | 手机→服务 | 手机确认接收 |
+| `device:online` | 服务→插件 | 设备上线通知 |
+| `device:offline` | 服务→插件 | 设备离线通知 |
+
+### D. 安全方案
+
+- **配对阶段**：手机扫码获取后台生成的配对 Token
+- **鉴权方式**：后续所有 API 请求通过 `Authorization: Bearer <token>` 鉴权
+- **设备隔离**：每个设备持有独立 Token，可单独吊销
+- **通信加密**：MVP 阶段依赖局域网物理隔离，不强制 TLS
+
+### E. 手机端 MVP 策略
+
+- **常亮**：App 在前台时通过 Flutter `wakelock` 插件保持屏幕常亮
+- **后台**：MVP 阶段不处理系统级保活，App 退到后台即断开 WebSocket，回到前台自动重连
+- **烧屏防护**：定时微调 UI 元素位置（像素级偏移），作为后续迭代功能
+
+### F. 代码仓库结构（Monorepo）
+
+```
+sideloom/
+├── core/                  # 后台服务 (Node.js + TypeScript)
+│   ├── package.json
+│   └── src/
+├── web/                   # 网页管理面板 (React)
+│   ├── package.json
+│   └── src/
+├── plugin/                # Obsidian 插件
+│   ├── package.json
+│   └── src/
+├── mobile/                # 手机客户端 (Flutter)
+│   ├── pubspec.yaml
+│   └── lib/
+├── docs/                  # 文档
+└── README.md
+```
