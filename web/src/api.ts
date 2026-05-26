@@ -1,12 +1,31 @@
 const BASE = '/api';
+const TOKEN_KEY = 'sideloom.web.bearerToken';
+
+export function getBearerToken(): string {
+  return localStorage.getItem(TOKEN_KEY) ?? '';
+}
+
+export function setBearerToken(token: string): void {
+  const trimmed = token.trim();
+  if (trimmed) {
+    localStorage.setItem(TOKEN_KEY, trimmed);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+  }
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getBearerToken();
+  const headers: HeadersInit = {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...init?.headers,
+  };
+  if (init?.body !== undefined) {
+    (headers as Record<string, string>)['Content-Type'] = 'application/json';
+  }
   const res = await fetch(`${BASE}${path}`, {
     ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...init?.headers,
-    },
+    headers,
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
@@ -18,6 +37,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   // Devices
   listDevices: () => request<{ devices: Array<{ deviceId: string; clientId: string; name: string; status: string; lastSeenAt: string }> }>('/devices'),
+  pairDevice: (body: { pairingToken: string; deviceName: string; deviceType: string }) =>
+    request<{ deviceId: string; clientId: string; token: string; wsUrl: string }>('/devices/pair', { method: 'POST', body: JSON.stringify(body) }),
+  updateDevice: (id: string, body: { name: string }) =>
+    request<{ ok: boolean }>(`/devices/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteDevice: (id: string) =>
+    request<{ ok: boolean }>(`/devices/${id}`, { method: 'DELETE' }),
 
   // Kanbans
   listKanbans: () => request<{ kanbans: Array<{ id: string; name: string; type: string; status: string; version: number; content: string }> }>('/kanbans'),
