@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Kanban, KanbanStatus, KanbanType } from '@sideloom/shared';
+import type { Kanban, KanbanType } from '@sideloom/shared';
 import { DomainEvent } from '@sideloom/shared';
 import { eventBus } from '../infra/event-bus.js';
 import { store } from '../infra/store.js';

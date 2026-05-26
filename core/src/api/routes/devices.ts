@@ -34,7 +34,7 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
     }
   });
 
-  app.get('/devices', async (_request, reply) => {
+  app.get('/devices', async () => {
     const devices = listDisplayClients().map((client) => {
       const display = [...store.displays.values()].find((d) => d.clientId === client.id);
       return {
