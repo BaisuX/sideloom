@@ -1,17 +1,20 @@
 import { ItemView, WorkspaceLeaf, Notice } from 'obsidian';
-import type { BoardData } from '../types';
+import type { BoardData, LastGatewayPush } from '../types';
 import { BOARD_VIEW_TYPE, ARCHIVE_VIEW_TYPE } from '../constants';
 import { BoardDataManager } from './BoardData';
 import { BoardRenderer } from './BoardRenderer';
+import type FoenicDashboardPlugin from '../main';
 
 export class BoardView extends ItemView {
   private boardData: BoardDataManager;
+  private plugin: FoenicDashboardPlugin;
   private renderer: BoardRenderer | null = null;
   private data: BoardData | null = null;
 
-  constructor(leaf: WorkspaceLeaf, boardData: BoardDataManager) {
+  constructor(leaf: WorkspaceLeaf, boardData: BoardDataManager, plugin: FoenicDashboardPlugin) {
     super(leaf);
     this.boardData = boardData;
+    this.plugin = plugin;
   }
 
   getViewType(): string { return BOARD_VIEW_TYPE; }
@@ -22,10 +25,8 @@ export class BoardView extends ItemView {
     this.containerEl.empty();
     this.containerEl.classList.add('foenic-dashboard');
 
-    // 加载数据
     this.data = await this.boardData.loadBoard();
 
-    // 创建渲染器
     this.renderer = new BoardRenderer(
       this.containerEl,
       this.data,
@@ -42,17 +43,20 @@ export class BoardView extends ItemView {
         }
       },
       () => this.openArchiveView(),
-      () => this.openSettings()
+      () => this.openSettings(),
+    );
+
+    this.renderer.setGatewayStatus(
+      this.plugin.settings.gateway.enabled,
+      this.plugin.settings.lastGatewayPush,
     );
 
     this.renderer.render();
 
-    // 注册全局键盘事件
     this.registerDomEvent(this.containerEl, 'keydown', (e) => {
       this.renderer?.handleKeyDown(e);
     });
 
-    // 注册全局 mouseup 结束拖选
     this.registerDomEvent(document, 'mouseup', () => {
       this.renderer?.endDrag();
     });

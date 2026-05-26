@@ -1,4 +1,4 @@
-import type { BoardData, BoardRow, ColumnId, SelectionRange, CellCoord } from '../types';
+import type { BoardData, BoardRow, ColumnId, SelectionRange, CellCoord, LastGatewayPush } from '../types';
 import { COLUMN_IDS, COLUMN_NAMES, COLUMN_WARNINGS, STATUS_ORDER, SAVE_DEBOUNCE_MS } from '../constants';
 import { STATUS_CLASS, statusLabel } from './StatusColors';
 import { SelectionModel } from './SelectionModel';
@@ -17,6 +17,8 @@ export class BoardRenderer {
   private onArchive: () => void;
   private onOpenArchive: () => void;
   private onOpenSettings: () => void;
+  private gatewayEnabled = false;
+  private lastGatewayPush: LastGatewayPush | undefined;
 
   constructor(
     containerEl: HTMLElement,
@@ -68,6 +70,12 @@ export class BoardRenderer {
     this.render();
   }
 
+  /** 设置 Gateway 状态 */
+  setGatewayStatus(enabled: boolean, last?: LastGatewayPush): void {
+    this.gatewayEnabled = enabled;
+    this.lastGatewayPush = last;
+  }
+
   /** 销毁 */
   destroy(): void {
     this.statusMenu.destroy();
@@ -110,6 +118,19 @@ export class BoardRenderer {
       text: '历史',
     });
     historyBtn.addEventListener('click', () => this.onOpenArchive());
+
+    // Gateway 状态指示
+    if (this.gatewayEnabled) {
+      const gwStatus = toolbar.createDiv({ cls: 'gateway-status-indicator' });
+      if (this.lastGatewayPush) {
+        const time = new Date(this.lastGatewayPush.at).toLocaleTimeString();
+        gwStatus.createSpan({ cls: 'gateway-dot gateway-synced', text: '●' });
+        gwStatus.createSpan({ cls: 'meta', text: `Sideloom · ${time}` });
+      } else {
+        gwStatus.createSpan({ cls: 'gateway-dot gateway-ready', text: '○' });
+        gwStatus.createSpan({ cls: 'meta', text: 'Gateway 就绪' });
+      }
+    }
   }
 
   private renderHintBar(parent: HTMLElement): void {
