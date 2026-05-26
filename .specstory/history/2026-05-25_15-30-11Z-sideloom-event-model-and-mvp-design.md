@@ -949,4 +949,190 @@ Producer -> Kanban -> Delivery -> Display
 _**Agent (default)**_
 
 <think><details><summary>Thought Process</summary>
-The user wants me to save content about the differences between Display and Kanban, their relationship, and related concepts like DisplaySubscription and DisplayRuntimeState.</details></think>
+The user wants me to save content about the differences between Display and Kanban, their relationship, and related concepts like DisplaySubscription and DisplayRuntimeState.
+
+I should add content about the relationship between Display and Kanban to the doc/ directory by either creating a new file `doc/domain-model.md` or `doc/display-kanban.md`, or extending `client-model.md` with a new section. Since `client-model.md` already mentions Display as a logical view of Client, a separate domain modeling document would be cleaner.</details></think>
+
+_**Agent (default)**_
+
+查看现有文档，并补充 Display 与 Kanban 的领域模型说明。
+
+
+_**Agent (default)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2">
+<details><summary>Tool use: **read_file_v2** • Read file: /Users/zhangguohao/demo/plugins/sideloom/doc/client-model.md</summary>
+
+</details>
+</tool-use>
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2**</summary>
+
+</details></tool-use>
+
+_**Agent (default)**_
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2">
+<details><summary>Tool use: **read_file_v2** • Read file: /Users/zhangguohao/demo/plugins/sideloom/doc/README.md</summary>
+
+</details>
+</tool-use>
+
+<tool-use data-tool-type="read" data-tool-name="read_file_v2"><details>
+<summary>Tool use: **read_file_v2**</summary>
+
+</details></tool-use>
+
+_**Agent (default)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2">
+
+<details><summary>Tool use: **edit_file_v2** • Edit file: /Users/zhangguohao/demo/plugins/sideloom/doc/domain-model.md</summary>
+
+</details>
+
+</tool-use>
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2**</summary>
+
+</details></tool-use>
+
+_**Agent (default)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2">
+
+<details><summary>Tool use: **edit_file_v2** • Edit file: /Users/zhangguohao/demo/plugins/sideloom/doc/client-model.md</summary>
+
+</details>
+
+</tool-use>
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2**</summary>
+
+</details></tool-use>
+
+_**Agent (default)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2">
+
+<details><summary>Tool use: **edit_file_v2** • Edit file: /Users/zhangguohao/demo/plugins/sideloom/doc/README.md</summary>
+
+</details>
+
+</tool-use>
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2**</summary>
+
+</details></tool-use>
+
+_**Agent (default)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2">
+
+<details><summary>Tool use: **edit_file_v2** • Edit file: /Users/zhangguohao/demo/plugins/sideloom/doc/README.md</summary>
+
+</details>
+
+</tool-use>
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2**</summary>
+
+</details></tool-use>
+
+_**Agent (default)**_
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2">
+
+<details><summary>Tool use: **edit_file_v2** • Edit file: /Users/zhangguohao/demo/plugins/sideloom/doc/README.md</summary>
+
+</details>
+
+</tool-use>
+
+<tool-use data-tool-type="write" data-tool-name="edit_file_v2"><details>
+<summary>Tool use: **edit_file_v2**</summary>
+
+</details></tool-use>
+
+_**Agent (default)**_
+
+已将 Display 与 Kanban 的领域边界写入 `doc/`。
+
+## 新增
+
+**[doc/domain-model.md](doc/domain-model.md)**，主要包括：
+
+- 结论：`Display` = 展示终端，`Kanban` = 内容对象，**不包含**，仅关联  
+- `Display`、`Kanban` 类型定义与各自关注点  
+- `DisplaySubscription`（`pinned` / `rotation` / `on_demand`）多对多绑定  
+- `Delivery` 单次投递与 `Producer → Kanban → Delivery → Display` 关系图  
+- `DisplayRuntimeState` 运行态缓存（非所有权）  
+- 实体边界与 API 读取建议（不嵌套 Kanban 为 Display 子资源）
+
+## 已同步
+
+- **[doc/client-model.md](doc/client-model.md)**：第 5 节改为明确 Display 不包含 Kanban，并指向 `domain-model.md`  
+- **[doc/README.md](doc/README.md)**：增加索引项与设计原则「Display ≠ Kanban」
+
+---
+
+_**User**_
+
+已阅读 `doc/` 下设计文档，并参考了根目录主方案的 MVP 边界。核心判断：开发应以 **Core 服务层为轴心**，先锁定统一领域模型、事件 Envelope、REST/WS 协议，再分别接入 Producer/Controller 和 Display。不要让 Obsidian 插件或手机端事件名反向主导架构。
+
+**设计依据**
+- `Display` 和 `Kanban` 必须解耦，Display 是展示终端，Kanban 是内容对象，通过 `Subscription` 和 `Delivery` 关联，见 [domain-model.md](/Users/zhangguohao/demo/plugins/sideloom/doc/domain-model.md:5)。
+- 所有接入方统一注册为 `Client`，用 `role = producer | display | controller | observer` 区分能力，见 [client-model.md](/Users/zhangguohao/demo/plugins/sideloom/doc/client-model.md:16)。
+- 事件必须是领域事件，不带 `plugin:`、`mobile:`、`mcp:` 这类入口前缀，来源写入 Envelope 的 `source.type`，见 [event-model.md](/Users/zhangguohao/demo/plugins/sideloom/doc/event-model.md:5) 和 [protocol.md](/Users/zhangguohao/demo/plugins/sideloom/doc/protocol.md:7)。
+- MVP 闭环是「配对 -> 连接 -> 推送 -> ACK -> delivery.succeeded」，见 [README.md](/Users/zhangguohao/demo/plugins/sideloom/doc/README.md:21) 与 [event-model.md](/Users/zhangguohao/demo/plugins/sideloom/doc/event-model.md:144)。
+
+**整体开发路径**
+1. **契约层先行**
+   - 产出共享类型：`SideloomEvent`、`SideloomClient`、`Display`、`Kanban`、`DisplaySubscription`、`Delivery`。
+   - 固化事件常量：`client.*`、`content.*`、`kanban.*`、`delivery.*`、`snapshot.*`。
+   - 明确兼容策略：内部用 `clientId/displayId`，MVP REST/WS 可保留 `/devices/*`、`kanban:update`、`kanban:ack` 作为传输别名。
+   - 验证点：schema 单测、事件样例校验、禁止公开 API 暴露 `plugin:*` / `mobile:*` 常量。
+
+2. **核心服务层 MVP**
+   - 实现 Client 注册与鉴权：配对 token、Display 注册、Producer/API token。
+   - 实现 Kanban CRUD：创建、更新、版本递增、状态管理。
+   - 实现 Delivery 状态机：`pending -> delivered/failed`，记录 `contentSnapshot`、`kanbanVersion`、`displayId`。
+   - 实现 REST：`POST /api/devices/pair`、`GET /api/devices`、`POST /api/kanbans`、`PUT /api/kanbans/:id`、`POST /api/kanbans/:id/push`、`POST /api/push`、`GET /api/push-records/:id`。
+   - 实现 WebSocket Hub：Display token 建连、在线状态、`kanban:update` 下发、`kanban:ack` 回收。
+   - 验证点：用 `curl + ws client` 跑通完整链路，确认一次 push 产生 `kanban.push.requested -> delivery.started -> delivery.succeeded`。
+
+3. **展示层 MVP**
+   - 先做最小 Display 客户端，不急于完整 Flutter 体验：支持手动输入/扫码配对 token、保存 bearer token、连接 WS。
+   - 支持 `kanban:update` 渲染 Markdown/纯文本，渲染成功后发送 `kanban:ack`。
+   - 支持前台重连，重连后消费 `snapshot:restore` 或最新 `kanban:update`。
+   - 验证点：断开 Display 后 push 应进入 failed 或 pending；重连后能恢复最新快照；ACK 必须绑定具体 delivery/display。
+
+4. **接入层 MVP**
+   - 先做一个通用 SDK/CLI 或最小 Obsidian Adapter，调用 Core REST，而不是绕过 Core。
+   - Obsidian 的“一键推送当前片段”映射为 `content.submitted -> kanban.push.requested`。
+   - MCP Adapter 放在第二接入目标：实现 `list_devices`、`list_kanbans`、`create_kanban`、`update_kanban`、`push_kanban`、`push_content`、`get_delivery_status`。
+   - 验证点：Obsidian、CLI、MCP 推送同一类内容时，领域事件一致，只是 `source.type` 分别为 `obsidian`、`cli`、`mcp`。
+
+5. **持久化与恢复**
+   - 从内存实现迁移到 SQLite：`clients`、`displays` 或 display view、`kanbans`、`display_subscriptions`、`deliveries`、`snapshots`。
+   - 快照按 `displayId + kanbanId` 保存最近 N 条，避免只按 kanban 保存导致多屏恢复混乱。
+   - 验证点：Core 重启后 Client/token、Kanban、Delivery、Snapshot 不丢；Display 重连恢复到自己的最新内容。
+
+6. **多看板与管理能力**
+   - 引入 `DisplaySubscription`：`pinned`、`rotation`、`on_demand`。
+   - Web 管理面板作为 `controller`，只调用 Core 命令：设备列表、看板列表、订阅配置、投递状态。
+   - 验证点：一个 Kanban 可推送到多个 Display；一个 Display 可轮播多个 Kanban；`target_device` 不再写死在 Kanban 本体中。
+
+**推荐开发顺序**
+`共享契约/types` -> `Core REST + 事件总线` -> `Core WS + Delivery` -> `Display 最小客户端` -> `Obsidian/CLI 最小接入` -> `SQLite 持久化` -> `MCP Adapter` -> `管理面板/多看板订阅` -> `离线恢复和扩展交互`。
+
+**关键验收门**
+MVP 不以页面数量为准，以这条链路为准：Display 配对成功并注册为 `role=display`；Producer 推送内容；Core 创建/更新 Kanban 与 Delivery；Display 收到 `kanban:update`；Display 返回 `kanban:ack`；Core 将 Delivery 标记为 `delivered` 并可通过查询接口返回状态。
+
+
+把上面的内容保存到 doc/ 中
