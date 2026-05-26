@@ -55,3 +55,29 @@ The system MUST导出 snapshot.saved 和 snapshot.restored。
 #### Scenario: lint 校验无入口前缀
 - Given 所有已导出的事件常量
 - Then 没有任何常量值包含 "plugin:" 或 "mobile:" 或 "mcp:" 或 "obsidian:"
+
+### Requirement: REQ-EC-007 client.* 事件常量
+The system MUST导出 client.* 命名空间的所有 MVP 事件常量。
+
+#### Scenario: client 事件完整性
+- Given 所有已定义的 client 事件常量
+- Then MUST包含: client.registered, client.connected, client.disconnected, client.authenticated
+- And 每个常量值为小写点分格式
+
+### Requirement: REQ-EC-008 resource.* 事件常量
+The system MUST导出 resource.changed 事件常量。
+
+#### Scenario: 资源变更通知
+- Given 外部资源变更
+- When 内容源文件修改
+- Then 使用 resource.changed 事件类型
+
+### Requirement: REQ-EC-009 operation.* 事件常量
+The system MUST导出 operation.progressed 和 operation.cancelled 事件常量。
+
+#### Scenario: 操作生命周期
+- Given 长任务操作
+- When 操作进度更新
+- Then 使用 operation.progressed 事件类型
+- When 操作被取消
+- Then 使用 operation.cancelled 事件类型

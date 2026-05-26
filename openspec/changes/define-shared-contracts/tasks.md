@@ -31,11 +31,12 @@ change-id: define-shared-contracts
 - `actor.type` 枚举：user, agent, service
 - **验证**: 与 doc/protocol.md Envelope 定义一致
 
-### T5: 定义事件常量 — device.* 与 content.*
+### T5: 定义事件常量 — client.* 与 device.* 与 content.*
+- `client.registered`, `client.connected`, `client.disconnected`, `client.authenticated`
 - `device.pair.requested`, `device.paired`, `device.connected`, `device.disconnected`, `device.revoked`, `device.auth.failed`
 - `content.submitted`, `content.normalized`
 - 使用 `as const` 对象导出
-- **验证**: 事件常量值与 doc/event-model.md 一致
+- **验证**: 事件常量值与 doc/event-model.md 一致（含 client.* 完整生命周期）
 
 ### T6: 定义事件常量 — kanban.*, delivery.*, snapshot.*
 - `kanban.created`, `kanban.updated`, `kanban.deleted`, `kanban.push.requested`, `kanban.push.accepted`, `kanban.push.rejected`

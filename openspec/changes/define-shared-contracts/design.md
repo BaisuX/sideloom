@@ -43,7 +43,7 @@ packages/shared/
 | MVP 传输名 | 领域事件常量 |
 |-----------|-------------|
 | `kanban:update` | `KANBAN_UPDATED` / `kanban.updated` |
-| `kanban:ack` | `KANBAN_ACKNOWLEDGED` / `kanban.acknowledged` |
+| `kanban:ack` | `DELIVERY_SUCCEEDED` / `delivery.succeeded` |
 | `device:online` | `DEVICE_CONNECTED` / `device.connected` |
 | `device:offline` | `DEVICE_DISCONNECTED` / `device.disconnected` |
 
