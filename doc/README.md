@@ -12,6 +12,7 @@
 | [events.md](./events.md) | 领域事件规范（Envelope + 命名空间，与 event-model 互补） |
 | [protocol.md](./protocol.md) | 事件 Envelope、REST/WebSocket、MCP 适配、版本与扩展 |
 | [implementation-roadmap.md](./implementation-roadmap.md) | **开发顺序**、分阶段交付、MVP 验收门（以 Core 为轴心） |
+| [tech-stack.md](./tech-stack.md) | **技术栈决策**：TypeScript 主线、Web Display MVP、暂缓 Flutter/CRDT |
 
 ## 设计原则（摘要）
 
@@ -21,6 +22,7 @@
 4. **Core 为中心**：Obsidian 插件、MCP Server、Web/SDK、CLI、后端任务均为 **Adapter**，调用同一套命令与事件流。
 5. **MVP 先行**：先跑通「配对 → 连接 → 推送 → ACK → 送达」；收藏、手势、AI 摘要、冲突解决等作为扩展事件。
 6. **实现顺序**：契约 → Core REST/WS → Display → Adapter → 持久化 → MCP/管理面板，见 [implementation-roadmap.md](./implementation-roadmap.md)。
+7. **技术栈**：TypeScript-first 本地服务；Display MVP 用 Web；详见 [tech-stack.md](./tech-stack.md)。
 
 ## 与主方案的关系
 

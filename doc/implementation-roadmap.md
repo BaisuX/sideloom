@@ -73,7 +73,7 @@
 
 ### 阶段 3：展示层 MVP
 
-**目标**：最小 Display 客户端，不急于完整 Flutter 产品体验。
+**目标**：最小 Display 客户端（**Web/PWA 优先**，见 [tech-stack.md](./tech-stack.md)），不急于 Flutter 完整 App。
 
 | 能力 | 说明 |
 |------|------|
@@ -212,6 +212,7 @@ delivery.succeeded
 
 | 文档 | 用途 |
 |------|------|
+| [tech-stack.md](./tech-stack.md) | Node/Fastify/SQLite/ws、Web Display MVP、暂缓 Flutter/CRDT |
 | [domain-model.md](./domain-model.md) | 实体与关系 |
 | [client-model.md](./client-model.md) | 注册与 role |
 | [event-model.md](./event-model.md) | 事件清单与 MVP 映射 |
