@@ -37,9 +37,9 @@ change-id: build-core-service-mvp
 
 ### T5: 实现 Delivery 状态机（内存存储）
 - 内存 `Map<string, Delivery>` 存储
-- 创建 Delivery：push 时创建，status=pending
-- 状态转换：`pending → delivered | failed`
-- 事件：`delivery.started`、`delivery.succeeded`、`delivery.failed`
+- 创建 Delivery：push 时创建，status=pending，发出 delivery.started
+- 状态转换：`pending → delivering（delivery.started）→ delivered | failed`
+- 事件：`delivery.started`（投递开始）、`delivery.succeeded`（ACK 后）、`delivery.failed`（超时后）
 - **验证**: 单测状态机转换正确
 
 ### T6: 实现 REST 推送接口
