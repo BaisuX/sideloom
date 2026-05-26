@@ -44,6 +44,21 @@ export class MemoryClientStore implements IClientStore {
     }
   }
 
+  update(id: string, patch: Partial<Pick<SideloomClient, 'name' | 'status'>>): void {
+    const client = this.clients.get(id);
+    if (client) {
+      Object.assign(client, patch);
+      client.lastSeenAt = new Date().toISOString();
+    }
+  }
+
+  delete(id: string): boolean {
+    const client = this.clients.get(id);
+    if (!client) return false;
+    this.tokens.delete(client.token);
+    return this.clients.delete(id);
+  }
+
   list(): SideloomClient[] {
     return [...this.clients.values()];
   }
@@ -78,10 +93,14 @@ export class MemoryDisplayStore implements IDisplayStore {
     return undefined;
   }
 
-  update(id: string, patch: Partial<Pick<Display, 'status' | 'lastSeenAt' | 'lastAckAt' | 'currentKanbanId'>>): void {
+  update(id: string, patch: Partial<Pick<Display, 'name' | 'status' | 'lastSeenAt' | 'lastAckAt' | 'currentKanbanId'>>): void {
     const display = this.displays.get(id);
     if (!display) return;
     Object.assign(display, patch);
+  }
+
+  delete(id: string): boolean {
+    return this.displays.delete(id);
   }
 
   list(): Display[] {
@@ -150,6 +169,14 @@ export class MemoryDeliveryStore implements IDeliveryStore {
     return [...this.deliveries.values()].filter((d) => d.displayId === displayId);
   }
 
+  deleteByDisplay(displayId: string): void {
+    for (const [id, d] of this.deliveries.entries()) {
+      if (d.displayId === displayId) {
+        this.deliveries.delete(id);
+      }
+    }
+  }
+
   list(): Delivery[] {
     return [...this.deliveries.values()];
   }
@@ -199,6 +226,14 @@ export class MemorySnapshotStore implements ISnapshotStore {
 
   listByDisplayAndKanban(displayId: string, kanbanId: string): Snapshot[] {
     return this.snapshots.get(`${displayId}:${kanbanId}`) ?? [];
+  }
+
+  deleteByDisplay(displayId: string): void {
+    for (const key of this.snapshots.keys()) {
+      if (key.startsWith(displayId + ':')) {
+        this.snapshots.delete(key);
+      }
+    }
   }
 
   _map() {

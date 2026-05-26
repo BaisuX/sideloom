@@ -35,7 +35,7 @@ export class SqliteDisplayStore implements IDisplayStore {
 
   update(
     id: string,
-    patch: Partial<Pick<Display, 'status' | 'lastSeenAt' | 'lastAckAt' | 'currentKanbanId'>>,
+    patch: Partial<Pick<Display, 'name' | 'status' | 'lastSeenAt' | 'lastAckAt' | 'currentKanbanId'>>,
   ): void {
     const sets: string[] = [];
     const values: unknown[] = [];
@@ -47,6 +47,11 @@ export class SqliteDisplayStore implements IDisplayStore {
     if (sets.length === 0) return;
     values.push(id);
     this.db.prepare(`UPDATE displays SET ${sets.join(', ')} WHERE id = ?`).run(...values);
+  }
+
+  delete(id: string): boolean {
+    const result = this.db.prepare('DELETE FROM displays WHERE id = ?').run(id);
+    return result.changes > 0;
   }
 
   list(): Display[] {

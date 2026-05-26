@@ -22,6 +22,8 @@ export interface IClientStore {
   getById(id: string): SideloomClient | undefined;
   getByToken(token: string): SideloomClient | undefined;
   updateStatus(id: string, status: ClientStatus): void;
+  update(id: string, patch: Partial<Pick<SideloomClient, 'name' | 'status'>>): void;
+  delete(id: string): boolean;
   list(): SideloomClient[];
   clear(): void;
 }
@@ -30,7 +32,8 @@ export interface IDisplayStore {
   create(display: Display): void;
   getById(id: string): Display | undefined;
   findByClientId(clientId: string): Display | undefined;
-  update(id: string, patch: Partial<Pick<Display, 'status' | 'lastSeenAt' | 'lastAckAt' | 'currentKanbanId'>>): void;
+  update(id: string, patch: Partial<Pick<Display, 'name' | 'status' | 'lastSeenAt' | 'lastAckAt' | 'currentKanbanId'>>): void;
+  delete(id: string): boolean;
   list(): Display[];
   clear(): void;
 }
@@ -49,6 +52,7 @@ export interface IDeliveryStore {
   getById(id: string): Delivery | undefined;
   update(id: string, delivery: Delivery): void;
   listByDisplay(displayId: string): Delivery[];
+  deleteByDisplay(displayId: string): void;
   list(): Delivery[];
   clear(): void;
 }
@@ -57,6 +61,7 @@ export interface ISnapshotStore {
   save(displayId: string, kanbanId: string, content: string, sequence: number): Snapshot;
   getLatest(displayId: string): Snapshot | undefined;
   listByDisplayAndKanban(displayId: string, kanbanId: string): Snapshot[];
+  deleteByDisplay(displayId: string): void;
   clear(): void;
 }
 

@@ -58,6 +58,10 @@ export class SqliteDeliveryStore implements IDeliveryStore {
     return rows.map(toDelivery);
   }
 
+  deleteByDisplay(displayId: string): void {
+    this.db.prepare('DELETE FROM deliveries WHERE display_id = ?').run(displayId);
+  }
+
   clear(): void {
     this.db.exec('DELETE FROM deliveries');
   }

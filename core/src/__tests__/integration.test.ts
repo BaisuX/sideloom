@@ -111,7 +111,7 @@ describe('E2E integration: pair → connect → push → ack', () => {
     });
     expect(pushRes.status).toBe(200);
     const pushData = await pushRes.json() as any;
-    expect(pushData.delivery.status).toBe('delivering');
+    expect(pushData.delivery?.status ?? pushData.deliveries?.[0]?.status).toBe('delivering');
 
     // Step 5: Display receives kanban:update via WS
     const updateMsg = await waitForMessage(messages, WsTransportEvent.KANBAN_UPDATE);
@@ -141,6 +141,57 @@ describe('E2E integration: pair → connect → push → ack', () => {
     expect(recordData.delivery.status).toBe('delivered');
 
     ws.close();
+  }, 20000);
+
+  it('pushes to all online displays when no subscription or target device is configured', async () => {
+    const pairDisplay = async (name: string) => {
+      const pairRes = await fetch(`${baseUrl}/devices/pair`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pairingToken: 'sideloom-dev-pair', deviceName: name }),
+      });
+      expect(pairRes.status).toBe(200);
+      return pairRes.json() as Promise<any>;
+    };
+
+    const displayA = await pairDisplay('Display A');
+    const displayB = await pairDisplay('Display B');
+
+    const wsA = new WebSocket(`ws://127.0.0.1:${TEST_PORT}/ws?token=${encodeURIComponent(displayA.token)}`);
+    const wsB = new WebSocket(`ws://127.0.0.1:${TEST_PORT}/ws?token=${encodeURIComponent(displayB.token)}`);
+    const messagesA = collectWsMessages(wsA);
+    const messagesB = collectWsMessages(wsB);
+    await Promise.all([waitForWsOpen(wsA), waitForWsOpen(wsB)]);
+    await Promise.all([
+      waitForMessage(messagesA, WsTransportEvent.DEVICE_ONLINE),
+      waitForMessage(messagesB, WsTransportEvent.DEVICE_ONLINE),
+    ]);
+
+    const regRes = await fetch(`${baseUrl}/devices/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Obsidian', role: 'producer' }),
+    });
+    expect(regRes.status).toBe(200);
+    const regData = await regRes.json() as any;
+
+    const pushRes = await fetch(`${baseUrl}/push`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${regData.token}`,
+      },
+      body: JSON.stringify({ content: '## Broadcast', name: 'Broadcast Push' }),
+    });
+    expect(pushRes.status).toBe(200);
+
+    const updateA = await waitForMessage(messagesA, WsTransportEvent.KANBAN_UPDATE);
+    const updateB = await waitForMessage(messagesB, WsTransportEvent.KANBAN_UPDATE);
+    expect((updateA.payload as any).content).toBe('## Broadcast');
+    expect((updateB.payload as any).content).toBe('## Broadcast');
+
+    wsA.close();
+    wsB.close();
   }, 20000);
 
   it('health endpoint returns ok', async () => {

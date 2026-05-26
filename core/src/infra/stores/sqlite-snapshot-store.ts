@@ -46,6 +46,10 @@ export class SqliteSnapshotStore implements ISnapshotStore {
     return rows.map(toSnapshot);
   }
 
+  deleteByDisplay(displayId: string): void {
+    this.db.prepare('DELETE FROM snapshots WHERE display_id = ?').run(displayId);
+  }
+
   clear(): void {
     this.db.exec('DELETE FROM snapshots');
   }

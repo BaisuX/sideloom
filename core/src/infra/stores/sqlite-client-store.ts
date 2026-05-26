@@ -40,6 +40,26 @@ export class SqliteClientStore implements IClientStore {
       .run(status, new Date().toISOString(), id);
   }
 
+  update(id: string, patch: Partial<Pick<SideloomClient, 'name' | 'status'>>): void {
+    const sets: string[] = [];
+    const values: unknown[] = [];
+    for (const [key, value] of Object.entries(patch)) {
+      const col = camelToSnake(key);
+      sets.push(`${col} = ?`);
+      values.push(value ?? null);
+    }
+    if (sets.length === 0) return;
+    sets.push('last_seen_at = ?');
+    values.push(new Date().toISOString());
+    values.push(id);
+    this.db.prepare(`UPDATE clients SET ${sets.join(', ')} WHERE id = ?`).run(...values);
+  }
+
+  delete(id: string): boolean {
+    const result = this.db.prepare('DELETE FROM clients WHERE id = ?').run(id);
+    return result.changes > 0;
+  }
+
   list(): SideloomClient[] {
     const rows = this.db.prepare('SELECT * FROM clients').all() as ClientRow[];
     return rows.map(toClient);
@@ -48,6 +68,10 @@ export class SqliteClientStore implements IClientStore {
   clear(): void {
     this.db.exec('DELETE FROM clients');
   }
+}
+
+function camelToSnake(str: string): string {
+  return str.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 }
 
 interface ClientRow {

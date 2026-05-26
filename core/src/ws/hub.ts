@@ -124,6 +124,12 @@ export class WsHub {
     return !!conn && conn.ws.readyState === conn.ws.OPEN;
   }
 
+  listOnlineDisplayIds(): string[] {
+    return [...this.connections.entries()]
+      .filter(([, conn]) => conn.ws.readyState === conn.ws.OPEN)
+      .map(([displayId]) => displayId);
+  }
+
   private sendToDisplay(
     displayId: string,
     event: string,

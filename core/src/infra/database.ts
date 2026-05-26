@@ -46,6 +46,28 @@ function runMigrations(db: Database.Database): void {
     db.prepare('INSERT INTO _migrations (name, applied_at) VALUES (?, ?)').run(file, new Date().toISOString());
     logger.info('db.migration', { file });
   }
+
+  ensureDisplaySubscriptionTimestampColumns(db);
+}
+
+function ensureDisplaySubscriptionTimestampColumns(db: Database.Database): void {
+  const columns = db.prepare('PRAGMA table_info(display_subscriptions)').all() as Array<{ name: string }>;
+  const names = new Set(columns.map((column) => column.name));
+
+  if (!names.has('created_at')) {
+    db.exec("ALTER TABLE display_subscriptions ADD COLUMN created_at TEXT");
+  }
+
+  if (!names.has('updated_at')) {
+    db.exec("ALTER TABLE display_subscriptions ADD COLUMN updated_at TEXT");
+  }
+
+  db.exec(`
+    UPDATE display_subscriptions
+    SET
+      created_at = COALESCE(created_at, datetime('now')),
+      updated_at = COALESCE(updated_at, created_at, datetime('now'))
+  `);
 }
 
 export function closeDatabase(): void {

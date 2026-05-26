@@ -50,6 +50,27 @@ function pushToDisplay(
   return activeDelivery;
 }
 
+function resolveDefaultPushTargets(wsHub: WsHub, clientId: string): string[] {
+  const onlineDisplayIds = wsHub.listOnlineDisplayIds();
+  if (onlineDisplayIds.length > 0) {
+    return onlineDisplayIds;
+  }
+  const pairedDisplayId = findDisplayIdForClient(clientId);
+  return pairedDisplayId ? [pairedDisplayId] : [];
+}
+
+function pushToDisplays(
+  wsHub: WsHub,
+  kanban: { id: string; content: string; version: number },
+  displayIds: string[],
+  clientId: string,
+  correlationId?: string,
+) {
+  return displayIds.map((displayId) =>
+    pushToDisplay(wsHub, kanban, displayId, clientId, correlationId),
+  );
+}
+
 export async function pushRoutes(app: FastifyInstance, wsHub: WsHub): Promise<void> {
   app.post<{
     Params: { id: string };
@@ -68,41 +89,51 @@ export async function pushRoutes(app: FastifyInstance, wsHub: WsHub): Promise<vo
     const subDisplayIds = resolveTargetDisplays(kanban.id);
 
     if (subDisplayIds.length > 0) {
-      const deliveries = subDisplayIds.map((displayId) =>
-        pushToDisplay(wsHub, kanban, displayId, client.id, request.body?.correlationId),
-      );
+      const deliveries = pushToDisplays(wsHub, kanban, subDisplayIds, client.id, request.body?.correlationId);
       return { deliveries, pushRecordIds: deliveries.map((d) => d.id) };
     }
 
     // 2) 回退：使用 target_device（deprecated）
-    const displayId =
-      resolveTargetDisplayId(request.body?.deviceId, client.id) ??
-      findDisplayIdForClient(client.id);
+    const displayId = request.body?.deviceId
+      ? resolveTargetDisplayId(request.body.deviceId, client.id)
+      : undefined;
 
-    if (!displayId) {
-      eventBus.publish(
-        createDomainEvent(DomainEvent.KANBAN_PUSH_REJECTED, {
-          kanbanId: kanban.id,
-          reason: 'no_display',
-        }),
-      );
-      return reply.status(400).send({
-        error: { code: 'NO_DISPLAY', message: 'No subscription or paired display available' },
+    if (displayId) {
+      logger.warn('push.deprecated_fallback', {
+        kanbanId: kanban.id,
+        displayId,
+        message: 'Using target_device fallback. Create a subscription instead.',
       });
+
+      const delivery = pushToDisplay(wsHub, kanban, displayId, client.id, request.body?.correlationId);
+      return {
+        delivery,
+        pushRecordId: delivery.id,
+        deprecation: 'target_device is deprecated. Use subscriptions to route pushes.',
+      };
     }
 
-    logger.warn('push.deprecated_fallback', {
-      kanbanId: kanban.id,
-      displayId,
-      message: 'Using target_device fallback. Create a subscription instead.',
-    });
+    // 3) 默认回退：推送给当前在线设备
+    const onlineDisplayIds = resolveDefaultPushTargets(wsHub, client.id);
+    if (onlineDisplayIds.length > 0) {
+      const deliveries = pushToDisplays(wsHub, kanban, onlineDisplayIds, client.id, request.body?.correlationId);
+      logger.warn('push.online_fallback', {
+        kanbanId: kanban.id,
+        displayIds: onlineDisplayIds,
+        message: 'No subscription or target_device configured; pushed to online displays.',
+      });
+      return { deliveries, pushRecordIds: deliveries.map((d) => d.id), routedToOnlineDisplays: true };
+    }
 
-    const delivery = pushToDisplay(wsHub, kanban, displayId, client.id, request.body?.correlationId);
-    return {
-      delivery,
-      pushRecordId: delivery.id,
-      deprecation: 'target_device is deprecated. Use subscriptions to route pushes.',
-    };
+    eventBus.publish(
+      createDomainEvent(DomainEvent.KANBAN_PUSH_REJECTED, {
+        kanbanId: kanban.id,
+        reason: 'no_display',
+      }),
+    );
+    return reply.status(400).send({
+      error: { code: 'NO_DISPLAY', message: 'No subscription, target device, or online display available' },
+    });
   });
 
   app.post<{
@@ -132,37 +163,47 @@ export async function pushRoutes(app: FastifyInstance, wsHub: WsHub): Promise<vo
     const subDisplayIds = resolveTargetDisplays(kanban.id);
 
     if (subDisplayIds.length > 0) {
-      const deliveries = subDisplayIds.map((displayId) =>
-        pushToDisplay(wsHub, kanban, displayId, client.id, body.correlationId),
-      );
+      const deliveries = pushToDisplays(wsHub, kanban, subDisplayIds, client.id, body.correlationId);
       return { kanban, deliveries, pushRecordIds: deliveries.map((d) => d.id) };
     }
 
     // 2) 回退：使用 target_device（deprecated）
-    const displayId = resolveTargetDisplayId(body.deviceId);
-    if (!displayId) {
-      eventBus.publish(
-        createDomainEvent(DomainEvent.KANBAN_PUSH_REJECTED, {
-          reason: 'no_display',
-        }),
-      );
-      return reply.status(400).send({
-        error: { code: 'NO_DISPLAY', message: 'No subscription or paired display available' },
+    const displayId = body.deviceId ? resolveTargetDisplayId(body.deviceId) : undefined;
+    if (displayId) {
+      logger.warn('push.deprecated_fallback', {
+        kanbanId: kanban.id,
+        displayId,
+        message: 'Using target_device fallback. Create a subscription instead.',
       });
+
+      const delivery = pushToDisplay(wsHub, kanban, displayId, client.id, body.correlationId);
+      return {
+        delivery,
+        pushRecordId: delivery.id,
+        kanban,
+        deprecation: 'target_device is deprecated. Use subscriptions to route pushes.',
+      };
     }
 
-    logger.warn('push.deprecated_fallback', {
-      kanbanId: kanban.id,
-      displayId,
-      message: 'Using target_device fallback. Create a subscription instead.',
-    });
+    // 3) 默认回退：推送给当前在线设备
+    const onlineDisplayIds = resolveDefaultPushTargets(wsHub, client.id);
+    if (onlineDisplayIds.length > 0) {
+      const deliveries = pushToDisplays(wsHub, kanban, onlineDisplayIds, client.id, body.correlationId);
+      logger.warn('push.online_fallback', {
+        kanbanId: kanban.id,
+        displayIds: onlineDisplayIds,
+        message: 'No subscription or target_device configured; pushed to online displays.',
+      });
+      return { kanban, deliveries, pushRecordIds: deliveries.map((d) => d.id), routedToOnlineDisplays: true };
+    }
 
-    const delivery = pushToDisplay(wsHub, kanban, displayId, client.id, body.correlationId);
-    return {
-      delivery,
-      pushRecordId: delivery.id,
-      kanban,
-      deprecation: 'target_device is deprecated. Use subscriptions to route pushes.',
-    };
+    eventBus.publish(
+      createDomainEvent(DomainEvent.KANBAN_PUSH_REJECTED, {
+        reason: 'no_display',
+      }),
+    );
+    return reply.status(400).send({
+      error: { code: 'NO_DISPLAY', message: 'No subscription, target device, or online display available' },
+    });
   });
 }
