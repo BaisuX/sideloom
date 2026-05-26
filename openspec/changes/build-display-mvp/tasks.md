@@ -13,7 +13,7 @@ change-id: build-display-mvp
 - **验证**: 浏览器打开页面，显示空白待配对状态
 
 ### T2: 实现配对逻辑
-- 输入框填写 Core 地址 + pairingToken
+- 输入框填写 Core 地址 + pairingToken + 上报 capabilities
 - `POST /api/devices/pair` 获取 bearer token
 - token 存入 localStorage
 - 显示已配对状态
