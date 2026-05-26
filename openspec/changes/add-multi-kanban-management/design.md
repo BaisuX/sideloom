@@ -30,10 +30,10 @@ web/
 
 ## Key Decisions
 
-1. **Subscription 路由替代 Kanban.target_device**：推送时查询 Subscription 确定目标 Display，而非看板字段。
+1. **Subscription 路由替代 Kanban.target_device**：推送时查询 Subscription 确定目标 Display，而非看板字段。迁移期间无 Subscription + 有 target_device 回退并返回 deprecation warning，无 Subscription + 无 target_device 返回错误。
 2. **Web 管理面板使用 React + Vite**：轻量 SPA，嵌入 Core 服务。
 3. **管理面板鉴权**：使用 Controller API token，`role=controller`。
-4. **向后兼容**：Kanban 上的 `target_device` 字段在迁移期间仍可使用，推送时优先查 Subscription。
+4. **向后兼容（迁移期）**：Kanban 上的 `target_device` 字段在迁移期间仍可使用（返回 deprecation warning），推送时优先查 Subscription。无路由目标时返回错误。
 
 ## Validation
 

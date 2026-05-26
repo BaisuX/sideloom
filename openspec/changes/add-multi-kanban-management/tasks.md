@@ -7,11 +7,11 @@ change-id: add-multi-kanban-management
 ## Ordered Tasks
 
 ### T1: 实现 DisplaySubscription 领域逻辑
-- 定义 Subscription 模型：pinned, rotation, on_demand
+- 定义 Subscription 模型：pinned, rotation, on_demand（Display 侧展示模式）
 - CRUD 操作：创建、更新、删除订阅
 - 推送路由：查询 Subscription 确定目标 Display 列表
 - 事件：`subscription.created`、`subscription.updated`、`subscription.deleted`
-- **验证**: 单测：一个 Kanban 订阅多个 Display，推送时所有目标收到
+- **验证**: 单测：多个 Display 订阅同一个 Kanban，推送时所有目标收到
 
 ### T2: 实现 Subscription REST API
 - `POST /api/subscriptions` — 创建订阅
@@ -23,7 +23,8 @@ change-id: add-multi-kanban-management
 
 ### T3: 重构推送路由逻辑
 - 推送时优先查 Subscription 确定目标 Display
-- 若无 Subscription，回退到 Kanban.target_device（兼容）
+- 无 Subscription + 有 target_device → 回退并返回 deprecation warning
+- 无 Subscription + 无 target_device → 返回错误
 - 支持一个 Kanban 推送到多个 Display
 - **验证**: 无 Subscription 时回退正确，有 Subscription 时多目标推送
 
