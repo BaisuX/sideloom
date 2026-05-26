@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "Glad Task Board · 概览",
+  "entry": "glad-task-board-index.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": [
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-05-25T13:07:02.593Z",
+  "updatedAt": "2026-05-25T13:07:02.705Z",
+  "designSystemId": "apple",
+  "metadata": {
+    "identifier": "glad-task-board-index",
+    "artifactType": "text/html",
+    "inferred": false
+  }
+}

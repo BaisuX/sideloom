@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>任务清单 · 归档历史</title>
+  <link rel="stylesheet" href="css/shared.css" />
+</head>
+<body class="leaf-app">
+  <header class="leaf-titlebar" data-od-id="archive-titlebar">
+    <div>
+      <h1>归档历史</h1>
+      <span class="meta">data/archives/ · 只读预览</span>
+    </div>
+    <div class="toolbar">
+      <div class="theme-switch" role="group" aria-label="主题">
+        <button type="button" data-theme="light">浅色</button>
+        <button type="button" data-theme="dark">深色</button>
+      </div>
+      <a class="btn btn-ghost" href="board.html">当前看板</a>
+      <a class="btn btn-ghost" href="index.html">概览</a>
+    </div>
+  </header>
+
+  <main class="leaf-body archive-shell" data-od-id="archive-main">
+    <aside class="archive-sidebar" data-od-id="archive-sidebar">
+      <h2>归档日期</h2>
+      <input
+        type="search"
+        class="archive-filter"
+        id="archive-filter"
+        placeholder="筛选日期，如 2026-05"
+        aria-label="筛选归档日期"
+      />
+      <ul class="archive-list" id="archive-list" data-od-id="archive-list"></ul>
+    </aside>
+
+    <div class="archive-preview" data-od-id="archive-preview">
+      <div class="preview-banner" id="preview-banner">
+        <strong>只读预览</strong> — 选择左侧日期查看快照。恢复至当前看板需二次确认（Phase 2）。
+      </div>
+      <div id="preview-board"></div>
+      <div class="archive-preview-actions">
+        <button type="button" class="btn btn-secondary" disabled title="Phase 2">恢复到当前看板</button>
+        <span class="meta">恢复前将弹出确认对话框</span>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const ARCHIVES = [
+      {
+        id: '2026-05-23',
+        label: '2026-05-23',
+        meta: 'archivedAt 23:59 · sourceBoardDate 2026-05-23',
+        next: [
+          { item: 'gitlab 服务器优化', note: '已完成磁盘清理', status: '已完成' },
+        ],
+        project: [{ item: 'Task Board 插件 MVP', note: '原型评审' }],
+        inbox: [{ item: '—', note: '' }],
+        schedule: [{ item: '周二 10:00 牙医', note: '' }],
+      },
+      {
+        id: '2026-05-23T235959',
+        label: '2026-05-23T235959',
+        meta: '同日第二次手动归档',
+        next: [
+          { item: '整理 Inbox 周报模板', note: '', status: '' },
+          { item: '回复合作方合同修订', note: '周五前', status: '已暂停' },
+        ],
+        project: [{ item: '家庭财务季度复盘', note: 'PARA 区外存储' }],
+        inbox: [],
+        schedule: [],
+      },
+      {
+        id: '2026-05-22',
+        label: '2026-05-22',
+        meta: '4 列快照 · 下一步 3 行',
+        next: [
+          { item: '周报发送', note: '已完成', status: '已完成' },
+          { item: '备份 NAS', note: '', status: '执行中' },
+          { item: '阅读 PARA 笔记', note: '', status: '' },
+        ],
+        project: [{ item: '季度 OKR 对齐', note: '周三会议' }],
+        inbox: [{ item: '发票拍照', note: '' }],
+        schedule: [{ item: '周四 14:00 1:1', note: '会议室 B' }],
+      },
+    ];
+
+    const STATUS_STYLE = {
+      '': 'background:transparent;color:var(--fg);border:1px dashed var(--border)',
+      '执行中': 'background:var(--status-active-bg);color:var(--status-active-fg)',
+      '已暂停': 'background:var(--status-paused-bg);color:var(--status-paused-fg)',
+      '已完成': 'background:var(--status-done-bg);color:var(--status-done-fg)',
+      'Fork': 'background:var(--status-fork-bg);color:var(--status-fork-fg)',
+      '废弃': 'background:var(--status-discard-bg);color:var(--status-discard-fg)',
+    };
+
+    function statusPillHtml(status) {
+      const label = status || '空';
+      const style = STATUS_STYLE[status] || STATUS_STYLE[''];
+      return `<span class="status-pill" style="display:inline-block;padding:2px 8px;border-radius:8px;font-size:12px;${style}">${label}</span>`;
+    }
+
+    function renderBoard(data) {
+      const rows = (col) =>
+        (col.length ? col : [{ item: '—', note: '' }])
+          .map((r) => `<tr><td>${r.item || '—'}</td><td>${r.note || ''}</td></tr>`)
+          .join('');
+
+      const nextRows = (data.next || [])
+        .map(
+          (r) =>
+            `<tr><td>${r.item}</td><td>${r.note}</td><td>${statusPillHtml(r.status)}</td></tr>`
+        )
+        .join('');
+
+      return `
+        <div class="board-grid">
+          <section class="board-col" data-col="next">
+            <div class="col-head"><h2>下一步行动清单</h2></div>
+            <div class="board-table-wrap">
+              <table class="board-table"><thead><tr><th>事项</th><th>备注</th><th>状态</th></tr></thead>
+              <tbody>${nextRows || '<tr><td>—</td><td></td><td>空</td></tr>'}</tbody></table>
+            </div>
+          </section>
+          <section class="board-col" data-col="project">
+            <div class="col-head"><h2>项目计划清单</h2></div>
+            <div class="board-table-wrap">
+              <table class="board-table"><thead><tr><th>事项</th><th>备注</th></tr></thead>
+              <tbody>${rows(data.project)}</tbody></table>
+            </div>
+          </section>
+          <section class="board-col" data-col="inbox">
+            <div class="col-head"><h2>待处理清单</h2><p class="warn">【尽量少用】</p></div>
+            <div class="board-table-wrap">
+              <table class="board-table"><thead><tr><th>事项</th><th>备注</th></tr></thead>
+              <tbody>${rows(data.inbox)}</tbody></table>
+            </div>
+          </section>
+          <section class="board-col" data-col="schedule">
+            <div class="col-head"><h2>日程表清单</h2><p class="warn">【使用日程工具代替】</p></div>
+            <div class="board-table-wrap">
+              <table class="board-table"><thead><tr><th>事项</th><th>备注</th></tr></thead>
+              <tbody>${rows(data.schedule)}</tbody></table>
+            </div>
+          </section>
+        </div>`;
+    }
+
+    const listEl = document.getElementById('archive-list');
+    const filterEl = document.getElementById('archive-filter');
+    const previewBoard = document.getElementById('preview-board');
+    const previewBanner = document.getElementById('preview-banner');
+    let activeId = ARCHIVES[0]?.id;
+
+    function renderList(filter = '') {
+      const q = filter.trim().toLowerCase();
+      listEl.innerHTML = '';
+      ARCHIVES.filter((a) => !q || a.label.toLowerCase().includes(q) || a.meta.toLowerCase().includes(q))
+        .forEach((a) => {
+          const li = document.createElement('li');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = a.id === activeId ? 'active' : '';
+          btn.innerHTML = `<strong>${a.label}</strong><span class="archive-meta">${a.meta}</span>`;
+          btn.addEventListener('click', () => selectArchive(a.id));
+          li.appendChild(btn);
+          listEl.appendChild(li);
+        });
+    }
+
+    function selectArchive(id) {
+      activeId = id;
+      const entry = ARCHIVES.find((a) => a.id === id);
+      if (!entry) return;
+      previewBanner.innerHTML = `<strong>只读预览</strong> — ${entry.label} 归档快照。恢复至当前看板需二次确认（Phase 2）。`;
+      previewBoard.innerHTML = renderBoard(entry);
+      renderList(filterEl.value);
+    }
+
+    filterEl.addEventListener('input', () => renderList(filterEl.value));
+    selectArchive(activeId);
+
+    document.querySelectorAll('.theme-switch button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.documentElement.dataset.theme = btn.dataset.theme;
+        document.querySelectorAll('.theme-switch button').forEach((b) => b.classList.toggle('active', b === btn));
+        try { localStorage.setItem('task-board-theme', btn.dataset.theme); } catch (_) {}
+      });
+    });
+    const t = localStorage.getItem('task-board-theme') || localStorage.getItem('glad-board-theme') || 'light';
+    document.documentElement.dataset.theme = t;
+    document.querySelector(`.theme-switch button[data-theme="${t}"]`)?.classList.add('active');
+  </script>
+</body>
+</html>

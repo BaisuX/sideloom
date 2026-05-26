@@ -1,0 +1,75 @@
+
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Glad Task Board · Obsidian 四列任务看板</title>
+  <link rel="stylesheet" href="css/shared.css" />
+</head>
+<body>
+  <div class="launcher" data-od-id="launcher">
+    <header class="launcher-hero" data-od-id="hero">
+      <p class="eyebrow">Obsidian 插件 · glad-task-board</p>
+      <h1>四列 PARA 任务看板</h1>
+      <p class="lead">
+        高保真 Leaf 视图原型：下一步 / 项目 / 待处理 / 日程四列横排，单击编辑，TSV 与 Excel 互通，状态语义色，数据存于插件目录 <code>data/board.json</code>。
+      </p>
+      <div style="margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+        <a class="btn btn-primary" href="board.html">打开主看板</a>
+        <div class="theme-switch" role="group" aria-label="主题">
+          <button type="button" data-theme="light">浅色</button>
+          <button type="button" data-theme="dark">深色</button>
+        </div>
+      </div>
+    </header>
+
+    <section data-od-id="screens">
+      <p class="eyebrow" style="margin-bottom: 16px;">MVP 界面</p>
+      <div class="screen-grid">
+        <a class="screen-card" href="board.html" style="text-decoration: none; color: inherit;">
+          <span class="tag">核心</span>
+          <h2>主看板</h2>
+          <p>全屏四列表格、状态下拉、矩形选区、⌘C/⌘V TSV、boardDate 顶栏、手动归档入口。</p>
+          <span class="btn btn-secondary" style="align-self: flex-start;">进入 →</span>
+        </a>
+        <a class="screen-card" href="settings.html" style="text-decoration: none; color: inherit;">
+          <span class="tag">配置</span>
+          <h2>设置</h2>
+          <p>自动归档开关与每日时刻、数据路径说明、Fork 语义帮助文档。</p>
+          <span class="btn btn-secondary" style="align-self: flex-start;">进入 →</span>
+        </a>
+        <a class="screen-card" href="archive.html" style="text-decoration: none; color: inherit;">
+          <span class="tag">历史</span>
+          <h2>归档预览</h2>
+          <p>按日期列出 archives/ 快照，只读预览；「恢复到当前看板」为 Phase 2。</p>
+          <span class="btn btn-secondary" style="align-self: flex-start;">进入 →</span>
+        </a>
+      </div>
+    </section>
+
+    <section style="margin-top: 48px; max-width: 52ch;" data-od-id="spec-summary">
+      <p class="eyebrow">已锁定规格</p>
+      <ul style="margin: 12px 0 0; padding-left: 1.2em; color: var(--muted); font-size: var(--text-sm); line-height: 1.6;">
+        <li>状态色仅涂在「状态」格；顺序：空 → 执行中 → 已暂停 → 已完成 → Fork → 废弃</li>
+        <li>单击即编辑；备注列 Enter 换行，⌘Enter 结束</li>
+        <li>多格拖选 + Shift 扩选；粘贴非法状态时 Toast 并忽略该格</li>
+        <li>归档写入 <code>archives/</code>，不清空当前板</li>
+      </ul>
+    </section>
+  </div>
+
+  <script>
+    document.querySelectorAll('.theme-switch button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.documentElement.dataset.theme = btn.dataset.theme;
+        document.querySelectorAll('.theme-switch button').forEach((b) => b.classList.toggle('active', b === btn));
+        try { localStorage.setItem('glad-board-theme', btn.dataset.theme); } catch (_) {}
+      });
+    });
+    const t = localStorage.getItem('glad-board-theme') || 'light';
+    document.documentElement.dataset.theme = t;
+    document.querySelector(`.theme-switch button[data-theme="${t}"]`)?.classList.add('active');
+  </script>
+</body>
+</html>

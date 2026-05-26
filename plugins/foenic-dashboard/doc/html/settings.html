@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>任务清单 · 设置</title>
+  <link rel="stylesheet" href="css/shared.css" />
+</head>
+<body class="leaf-app">
+  <header class="leaf-titlebar" data-od-id="settings-titlebar">
+    <div>
+      <h1>插件设置</h1>
+      <span class="meta">task-board</span>
+    </div>
+    <div class="toolbar">
+      <div class="theme-switch" role="group" aria-label="主题">
+        <button type="button" data-theme="light">浅色</button>
+        <button type="button" data-theme="dark">深色</button>
+      </div>
+      <a class="btn btn-ghost" href="board.html">返回看板</a>
+      <a class="btn btn-ghost" href="index.html">概览</a>
+    </div>
+  </header>
+
+  <main class="leaf-body panel" data-od-id="settings-panel">
+    <section data-od-id="archive-settings">
+      <h2>自动归档</h2>
+      <label class="toggle">
+        <input type="checkbox" id="auto-archive" />
+        <span>每日自动归档当前看板</span>
+      </label>
+      <p class="help">到点若 Obsidian 在运行则写入 <code>archives/</code>，不清空当前板。同日多次手动归档会加时间后缀。</p>
+      <div class="field" style="margin-top: 16px; max-width: 200px;">
+        <label for="archive-time">归档时刻</label>
+        <input class="input" type="time" id="archive-time" value="23:59" />
+      </div>
+    </section>
+
+    <section data-od-id="data-path">
+      <h2>数据位置</h2>
+      <p class="help" style="margin-top: 0;">
+        默认存储在 vault 内插件目录，与 dailynote / PARA 笔记分离。若 <code>.gitignore</code> 忽略了 plugins，请单独备份 <code>data/</code>。
+      </p>
+      <label class="toggle" style="margin-top: 14px;">
+        <input type="checkbox" id="custom-path" />
+        <span>使用自定义路径</span>
+      </label>
+      <div class="path-field-row">
+        <input
+          class="input"
+          type="text"
+          id="data-path"
+          value=".obsidian/plugins/task-board/data/"
+          readonly
+          aria-label="数据目录"
+        />
+        <button type="button" class="btn btn-secondary" id="browse-path" disabled title="Obsidian 插件内为文件夹选择器">选择…</button>
+      </div>
+      <p class="help">真源：<code>board.json</code> · 归档：<code>archives/</code></p>
+    </section>
+
+    <section data-od-id="fork-help">
+      <h2>Fork 状态说明</h2>
+      <p class="help" style="margin-top: 0;">
+        <strong>Fork</strong> 表示从当前行动拆出的分支任务。原行可保留 Fork 标记，便于与「废弃」「已完成」区分。
+      </p>
+    </section>
+
+    <section data-od-id="status-order">
+      <h2>状态下拉顺序</h2>
+      <p class="meta" style="line-height: 1.8;">空 → 执行中 → 已暂停 → 已完成 → Fork → 废弃</p>
+      <p class="help">状态色仅作用于「状态」单元格，MVP 不做整行染色。</p>
+    </section>
+
+    <div style="padding-top: 20px;">
+      <button type="button" class="btn btn-primary" id="save-settings">保存设置</button>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status"></div>
+  <script>
+    const DEFAULT_PATH = '.obsidian/plugins/task-board/data/';
+    const pathInput = document.getElementById('data-path');
+    const customToggle = document.getElementById('custom-path');
+    const browseBtn = document.getElementById('browse-path');
+
+    function syncPathField() {
+      const custom = customToggle.checked;
+      pathInput.readOnly = !custom;
+      browseBtn.disabled = !custom;
+      if (!custom) pathInput.value = DEFAULT_PATH;
+    }
+    customToggle.addEventListener('change', syncPathField);
+    syncPathField();
+
+    document.querySelectorAll('.theme-switch button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.documentElement.dataset.theme = btn.dataset.theme;
+        document.querySelectorAll('.theme-switch button').forEach((b) => b.classList.toggle('active', b === btn));
+        try { localStorage.setItem('task-board-theme', btn.dataset.theme); } catch (_) {}
+      });
+    });
+    const t = localStorage.getItem('task-board-theme') || localStorage.getItem('glad-board-theme') || 'light';
+    document.documentElement.dataset.theme = t;
+    document.querySelector(`.theme-switch button[data-theme="${t}"]`)?.classList.add('active');
+
+    document.getElementById('save-settings')?.addEventListener('click', () => {
+      const toast = document.getElementById('toast');
+      toast.textContent = '设置已写入 board.json（原型演示）';
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2200);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>任务清单 · 四列看板</title>
+  <link rel="stylesheet" href="css/shared.css" />
+</head>
+<body class="leaf-app">
+  <header class="leaf-titlebar" data-od-id="titlebar">
+    <div>
+      <h1>任务清单</h1>
+      <span class="meta" id="save-hint">board.json · 防抖 300ms</span>
+    </div>
+    <div class="toolbar">
+      <span class="board-date-display" title="boardDate（与归档日期对齐，只读）">
+        <span class="meta">看板日期</span>
+        <time id="board-date" datetime="2026-05-23">2026-05-23</time>
+      </span>
+      <div class="theme-switch" role="group" aria-label="主题">
+        <button type="button" data-theme="light">浅色</button>
+        <button type="button" data-theme="dark">深色</button>
+      </div>
+      <button type="button" class="btn btn-secondary" id="btn-archive">归档当前看板</button>
+      <a class="btn btn-ghost" href="settings.html">设置</a>
+      <a class="btn btn-ghost" href="archive.html">历史</a>
+      <a class="btn btn-ghost" href="index.html">概览</a>
+    </div>
+  </header>
+
+  <main class="leaf-body" data-od-id="board-main">
+    <div class="hint-bar" data-od-id="hints">
+      <span>双击编辑事项/备注</span>
+      <span>拖选 / <kbd>Shift</kbd>+方向键 扩选</span>
+      <span><kbd>⌘C</kbd> / <kbd>⌘V</kbd> TSV ↔ Excel</span>
+      <span>状态列单击下拉</span>
+      <span><kbd>Esc</kbd> 取消编辑</span>
+    </div>
+
+    <div class="board-grid" data-od-id="board-grid">
+      <!-- 下一步行动 -->
+      <section class="board-col" data-col="next" data-od-id="col-next">
+        <div class="col-head">
+          <h2>下一步行动清单</h2>
+        </div>
+        <div class="board-table-wrap">
+          <table class="board-table" data-table-id="next" aria-label="下一步行动">
+            <thead>
+              <tr>
+                <th class="col-item">事项</th>
+                <th class="col-note">备注</th>
+                <th class="col-status">状态</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><div class="cell" data-table="next" data-row="0" data-col="0" tabindex="-1"><span class="item-text">gitlab 服务器优化</span></div></td>
+                <td><div class="cell" data-table="next" data-row="0" data-col="1" tabindex="-1"><span class="item-text">磁盘与 CI 缓存</span></div></td>
+                <td><div class="cell status-cell status-active" data-table="next" data-row="0" data-col="2" data-status="执行中" tabindex="-1"><span class="status-pill">执行中</span></div></td>
+              </tr>
+              <tr>
+                <td><div class="cell" data-table="next" data-row="1" data-col="0" tabindex="-1"><span class="item-text">整理 Inbox 周报模板</span></div></td>
+                <td><div class="cell" data-table="next" data-row="1" data-col="1" tabindex="-1"><span class="item-text"></span></div></td>
+                <td><div class="cell status-cell status-empty" data-table="next" data-row="1" data-col="2" data-status="" tabindex="-1"><span class="status-pill">空</span></div></td>
+              </tr>
+              <tr>
+                <td><div class="cell" data-table="next" data-row="2" data-col="0" tabindex="-1"><span class="item-text">回复合作方合同修订</span></div></td>
+                <td><div class="cell" data-table="next" data-row="2" data-col="1" tabindex="-1"><span class="item-text">周五前</span></div></td>
+                <td><div class="cell status-cell status-paused" data-table="next" data-row="2" data-col="2" data-status="已暂停" tabindex="-1"><span class="status-pill">已暂停</span></div></td>
+              </tr>
+              <tr>
+                <td><div class="cell" data-table="next" data-row="3" data-col="0" tabindex="-1"><span class="item-text"></span></div></td>
+                <td><div class="cell" data-table="next" data-row="3" data-col="1" tabindex="-1"><span class="item-text"></span></div></td>
+                <td><div class="cell status-cell status-empty" data-table="next" data-row="3" data-col="2" data-status="" tabindex="-1"><span class="status-pill">空</span></div></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="col-actions"><button type="button" class="btn btn-ghost" data-add-row="next">+ 添加行</button></div>
+      </section>
+
+      <!-- 项目计划 -->
+      <section class="board-col" data-col="project" data-od-id="col-project">
+        <div class="col-head">
+          <h2>项目计划清单</h2>
+        </div>
+        <div class="board-table-wrap">
+          <table class="board-table" data-table-id="project" aria-label="项目计划">
+            <thead>
+              <tr>
+                <th class="col-item">事项</th>
+                <th class="col-note">备注</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><div class="cell" data-table="project" data-row="0" data-col="0" tabindex="-1"><span class="item-text">Task Board 插件 MVP</span></div></td>
+                <td><div class="cell" data-table="project" data-row="0" data-col="1" tabindex="-1"><span class="item-text">TSV 选区 · board.json</span></div></td>
+              </tr>
+              <tr>
+                <td><div class="cell" data-table="project" data-row="1" data-col="0" tabindex="-1"><span class="item-text">家庭财务季度复盘</span></div></td>
+                <td><div class="cell" data-table="project" data-row="1" data-col="1" tabindex="-1"><span class="item-text">PARA 区外存储</span></div></td>
+              </tr>
+              <tr>
+                <td><div class="cell" data-table="project" data-row="2" data-col="0" tabindex="-1"><span class="item-text"></span></div></td>
+                <td><div class="cell" data-table="project" data-row="2" data-col="1" tabindex="-1"><span class="item-text"></span></div></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="col-actions"><button type="button" class="btn btn-ghost" data-add-row="project">+ 添加行</button></div>
+      </section>
+
+      <!-- 待处理 -->
+      <section class="board-col" data-col="inbox" data-od-id="col-inbox">
+        <div class="col-head">
+          <h2>待处理清单</h2>
+          <p class="warn">【尽量少用】</p>
+        </div>
+        <div class="board-table-wrap">
+          <table class="board-table" data-table-id="inbox" aria-label="待处理">
+            <thead>
+              <tr>
+                <th class="col-item">事项</th>
+                <th class="col-note">备注</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><div class="cell" data-table="inbox" data-row="0" data-col="0" tabindex="-1"><span class="item-text">报销单扫描归档</span></div></td>
+                <td><div class="cell" data-table="inbox" data-row="0" data-col="1" tabindex="-1"><span class="item-text"></span></div></td>
+              </tr>
+              <tr>
+                <td><div class="cell" data-table="inbox" data-row="1" data-col="0" tabindex="-1"><span class="item-text"></span></div></td>
+                <td><div class="cell" data-table="inbox" data-row="1" data-col="1" tabindex="-1"><span class="item-text"></span></div></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="col-actions"><button type="button" class="btn btn-ghost" data-add-row="inbox">+ 添加行</button></div>
+      </section>
+
+      <!-- 日程 -->
+      <section class="board-col" data-col="schedule" data-od-id="col-schedule">
+        <div class="col-head">
+          <h2>日程表清单</h2>
+          <p class="warn">【使用日程工具代替】</p>
+        </div>
+        <div class="board-table-wrap">
+          <table class="board-table" data-table-id="schedule" aria-label="日程">
+            <thead>
+              <tr>
+                <th class="col-item">事项</th>
+                <th class="col-note">备注</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><div class="cell" data-table="schedule" data-row="0" data-col="0" tabindex="-1"><span class="item-text">周二 10:00 牙医</span></div></td>
+                <td><div class="cell" data-table="schedule" data-row="0" data-col="1" tabindex="-1"><span class="item-text">提前 15 分钟出发</span></div></td>
+              </tr>
+              <tr>
+                <td><div class="cell" data-table="schedule" data-row="1" data-col="0" tabindex="-1"><span class="item-text"></span></div></td>
+                <td><div class="cell" data-table="schedule" data-row="1" data-col="1" tabindex="-1"><span class="item-text"></span></div></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="col-actions"><button type="button" class="btn btn-ghost" data-add-row="schedule">+ 添加行</button></div>
+      </section>
+    </div>
+  </main>
+
+  <div id="status-menu" class="status-menu" role="menu" aria-label="状态">
+    <button type="button" data-v="">空</button>
+    <button type="button" data-v="执行中">执行中</button>
+    <button type="button" data-v="已暂停">已暂停</button>
+    <button type="button" data-v="已完成">已完成</button>
+    <button type="button" data-v="Fork">Fork</button>
+    <button type="button" data-v="废弃">废弃</button>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/board.js"></script>
+</body>
+</html>
