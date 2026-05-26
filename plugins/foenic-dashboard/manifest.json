@@ -1,0 +1,9 @@
+{
+	"id": "foenic-dashboard",
+	"name": "Foenic Dashboard",
+	"version": "0.1.0",
+	"minAppVersion": "0.15.0",
+	"description": "四列 PARA 任务看板：下一步/项目/待处理/日程，双击编辑，TSV 与 Excel 互通，状态语义色",
+	"author": "foenic",
+	"isDesktopOnly": false
+}
