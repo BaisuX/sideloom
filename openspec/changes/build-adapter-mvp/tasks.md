@@ -26,7 +26,7 @@ change-id: build-adapter-mvp
 
 ### T4: 实现 MCP Tools
 - `list_devices`、`list_kanbans`、`create_kanban`、`update_kanban`
-- `push_kanban`、`push_content`、`get_delivery_status`
+- `push_kanban`、`push_content`、`get_delivery_status`、`cancel_operation`
 - 每个 Tool input schema 包含可选 correlationId
 - source.type = "mcp"
 - **验证**: Claude Desktop 调用 push_content 后 Display 收到
@@ -35,7 +35,7 @@ change-id: build-adapter-mvp
 - `sideloom://devices`、`sideloom://devices/{deviceId}`
 - `sideloom://kanbans`、`sideloom://kanbans/{kanbanId}`
 - `sideloom://push-records/{pushRecordId}`
-- `sideloom://snapshots/{kanbanId}/latest`
+- `sideloom://snapshots/{displayId}/{kanbanId}/latest`
 - 状态变更时发送 `notifications/resources/updated`
 - **验证**: MCP Client 读取 resource 返回正确数据
 

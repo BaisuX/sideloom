@@ -36,6 +36,7 @@ adapters/
 3. **CLI 最小化**：`sideloom push <content>` 单命令。
 4. **MCP Server 使用 @modelcontextprotocol/sdk**：实现 Tools + Resources。
 5. **source.type 分离**：Obsidian=`obsidian`，CLI=`cli`，MCP=`mcp`。
+6. **MCP cancel_operation Tool**：支持取消进行中的长任务操作，映射到 `operation.cancelled` 事件。
 
 ## Validation
 

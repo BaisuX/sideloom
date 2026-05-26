@@ -18,6 +18,7 @@ MCP Server MUST实现以下 Tools。
 - push_kanban — 推送指定看板
 - push_content — 推送临时 Markdown
 - get_delivery_status — 查询推送记录
+- cancel_operation — 取消进行中的长任务操作
 
 ### Requirement: REQ-MCP-002 MCP Resources 实现
 MCP Server MUST实现 sideloom:// URI 资源。
@@ -28,7 +29,7 @@ MCP Server MUST实现 sideloom:// URI 资源。
 - sideloom://kanbans
 - sideloom://kanbans/{kanbanId}
 - sideloom://push-records/{pushRecordId}
-- sideloom://snapshots/{kanbanId}/latest
+- sideloom://snapshots/{displayId}/{kanbanId}/latest
 
 ### Requirement: REQ-MCP-003 资源变更通知
 看板或投递状态变化时，MCP Server MUST发送 notifications/resources/updated。
