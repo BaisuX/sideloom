@@ -1,0 +1,16 @@
+{
+  "name": "sideloom",
+  "private": true,
+  "description": "多端协同看板系统 — 本地 Core + Web Display",
+  "scripts": {
+    "build": "pnpm -r run build",
+    "dev": "pnpm -r --parallel run dev",
+    "dev:core": "pnpm --filter @sideloom/core dev",
+    "dev:display": "pnpm --filter @sideloom/display-web dev",
+    "typecheck": "pnpm -r run typecheck"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@9.15.0"
+}
