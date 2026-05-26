@@ -1,0 +1,99 @@
+# --- Dependencies ---
+node_modules/
+.pnpm-store/
+
+# --- Build / compile ---
+dist/
+build/
+out/
+.next/
+.nuxt/
+*.tsbuildinfo
+*.js.map
+
+# --- Environment & secrets ---
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# --- Logs & diagnostics ---
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# --- Test & coverage ---
+coverage/
+.nyc_output/
+*.lcov
+
+# --- Local data (SQLite, runtime) ---
+*.db
+*.sqlite
+*.sqlite3
+data/
+.sideloom/
+
+# --- OS ---
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# --- Editors / IDE ---
+.idea/
+*.swp
+*.swo
+*~
+.project
+.classpath
+.settings/
+
+# VS Code: ignore local settings, keep shared recommendations if added later
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
+
+# --- Cursor / agent session artifacts ---
+.specstory/
+.omc/
+.cursor/
+
+# --- Turbo / monorepo tooling (if used later) ---
+.turbo/
+
+# --- Vite / Vitest ---
+vite.config.*.timestamp-*
+
+# --- Obsidian plugin build output ---
+main.js
+styles.css
+
+# --- Flutter / mobile (deferred; uncomment when added) ---
+# .dart_tool/
+# .flutter-plugins
+# .flutter-plugins-dependencies
+# .packages
+# build/
+# *.iml
+# .pub-cache/
+# .pub/
+# ios/Pods/
+# android/.gradle/
+# android/app/debug/
+# android/app/profile/
+# android/app/release/
+
+# --- Misc ---
+.cache/
+.temp/
+tmp/
+*.local
+*.bak
