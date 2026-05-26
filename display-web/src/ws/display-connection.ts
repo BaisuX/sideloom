@@ -15,12 +15,16 @@ export type DisplayConnectionCallbacks = {
 };
 
 const MAX_BACKOFF_MS = 30_000;
+const HEARTBEAT_INTERVAL_MS = 30_000;
+const STALE_THRESHOLD_MS = 90_000;
 
 export class DisplayConnection {
   private ws: WebSocket | null = null;
   private retryAttempt = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private intentionalClose = false;
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private lastMessageAt = 0;
 
   constructor(
     private readonly storedWsUrl: string,
@@ -37,6 +41,7 @@ export class DisplayConnection {
 
   disconnect(): void {
     this.intentionalClose = true;
+    this.clearHeartbeat();
     if (this.retryTimer) {
       clearTimeout(this.retryTimer);
       this.retryTimer = null;
@@ -44,6 +49,7 @@ export class DisplayConnection {
     if (this.ws) {
       this.ws.onclose = null;
       this.ws.onerror = null;
+      this.ws.onmessage = null;
       this.ws.close();
       this.ws = null;
     }
@@ -65,21 +71,28 @@ export class DisplayConnection {
       clearTimeout(this.retryTimer);
       this.retryTimer = null;
     }
+    this.clearHeartbeat();
     if (this.ws) {
       this.ws.onclose = null;
+      this.ws.onerror = null;
+      this.ws.onmessage = null;
       this.ws.close();
       this.ws = null;
     }
 
     const url = resolveWsUrl(this.storedWsUrl);
     this.ws = new WebSocket(url);
+    this.lastMessageAt = Date.now();
 
     this.ws.onopen = () => {
       this.retryAttempt = 0;
+      this.lastMessageAt = Date.now();
+      this.startHeartbeat();
       this.callbacks.onOpen?.();
     };
 
     this.ws.onclose = () => {
+      this.clearHeartbeat();
       this.callbacks.onClose?.();
       if (!this.intentionalClose) this.scheduleReconnect();
     };
@@ -89,6 +102,7 @@ export class DisplayConnection {
     };
 
     this.ws.onmessage = (ev) => {
+      this.lastMessageAt = Date.now();
       try {
         const frame = JSON.parse(String(ev.data)) as WsMessageFrame;
         if (frame.event === WsTransportEvent.KANBAN_UPDATE) {
@@ -100,6 +114,22 @@ export class DisplayConnection {
         // ignore malformed frames
       }
     };
+  }
+
+  private startHeartbeat(): void {
+    this.clearHeartbeat();
+    this.heartbeatTimer = setInterval(() => {
+      if (Date.now() - this.lastMessageAt > STALE_THRESHOLD_MS) {
+        this.ws?.close();
+      }
+    }, HEARTBEAT_INTERVAL_MS);
+  }
+
+  private clearHeartbeat(): void {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
   }
 
   private scheduleReconnect(): void {

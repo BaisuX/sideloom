@@ -51,6 +51,11 @@ export function PairingPage() {
           pairingToken,
           deviceName: deviceName.trim(),
           deviceType: 'browser-display',
+          capabilities: [
+            'markdown',
+            `screen:${window.screen.width}x${window.screen.height}`,
+            `dpr:${window.devicePixelRatio}`,
+          ],
         },
         base || undefined,
       );
