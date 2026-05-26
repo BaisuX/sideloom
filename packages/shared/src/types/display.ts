@@ -10,3 +10,15 @@ export type Display = {
   lastSeenAt: string;
   lastAckAt?: string;
 };
+
+export type CachedKanbanSnapshot = {
+  kanbanId: string;
+  version: number;
+  contentSnapshot: string;
+};
+
+export type DisplayRuntimeState = {
+  displayId: string;
+  currentKanbanId?: string;
+  cachedKanbanSnapshots: CachedKanbanSnapshot[];
+};

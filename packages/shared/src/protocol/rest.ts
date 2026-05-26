@@ -9,12 +9,15 @@ export const ApiPath = {
   KANBAN_PUSH: '/kanbans/:id/push',
   PUSH: '/push',
   PUSH_RECORD_BY_ID: '/push-records/:id',
+  SUBSCRIPTIONS: '/subscriptions',
+  SUBSCRIPTION_BY_ID: '/subscriptions/:id',
 } as const;
 
 export type PairDeviceRequest = {
   pairingToken: string;
   deviceName: string;
   deviceType?: string;
+  capabilities?: string[];
 };
 
 export type PairDeviceResponse = {

@@ -1,16 +1,15 @@
-export type DeliveryStatus = 'pending' | 'delivered' | 'failed';
+export type DeliveryStatus = 'pending' | 'delivering' | 'delivered' | 'failed';
 
 export type Delivery = {
   id: string;
   kanbanId: string;
   displayId: string;
-  clientId: string;
-  status: DeliveryStatus;
+  clientId?: string;
   kanbanVersion: number;
   contentSnapshot: string;
+  status: DeliveryStatus;
   correlationId?: string;
   createdAt: string;
   deliveredAt?: string;
   failedAt?: string;
-  failureReason?: string;
 };

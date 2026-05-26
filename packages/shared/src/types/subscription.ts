@@ -6,5 +6,8 @@ export type DisplaySubscription = {
   kanbanId: string;
   mode: SubscriptionMode;
   priority: number;
+  enabled: boolean;
+  lastDeliveredVersion?: number;
   createdAt: string;
+  updatedAt: string;
 };
