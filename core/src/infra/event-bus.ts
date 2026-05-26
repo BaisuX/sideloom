@@ -11,7 +11,11 @@ export class EventBus {
       this.handlers.set(type, new Set());
     }
     this.handlers.get(type)!.add(handler);
-    return () => this.handlers.get(type)?.delete(handler);
+    return () => this.unsubscribe(type, handler);
+  }
+
+  unsubscribe(type: string, handler: EventHandler): void {
+    this.handlers.get(type)?.delete(handler);
   }
 
   publish(event: SideloomEvent): void {

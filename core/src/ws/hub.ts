@@ -31,19 +31,28 @@ export class WsHub {
       existing.ws.close(1000, 'replaced');
     }
     this.connections.set(displayId, conn);
-    const display = store.displays.get(displayId);
+    const display = store.displays.getById(displayId);
     if (display) {
-      display.status = 'online';
-      store.displays.set(displayId, display);
+      store.displays.update(displayId, { status: 'online' });
     }
-    const client = store.clients.get(conn.clientId);
+    const client = store.clients.getById(conn.clientId);
     if (client) {
-      client.status = 'online';
-      client.lastSeenAt = new Date().toISOString();
-      store.clients.set(conn.clientId, client);
+      store.clients.updateStatus(conn.clientId, 'online');
     }
+
+    eventBus.publish(
+      createDomainEvent(DomainEvent.CLIENT_CONNECTED, {
+        clientId: conn.clientId,
+      }),
+    );
     eventBus.publish(
       createDomainEvent(DomainEvent.DEVICE_CONNECTED, { displayId, clientId: conn.clientId }),
+    );
+    eventBus.publish(
+      createDomainEvent(DomainEvent.CLIENT_AUTHENTICATED, {
+        clientId: conn.clientId,
+        role: 'display',
+      }),
     );
     this.sendToDisplay(displayId, WsTransportEvent.DEVICE_ONLINE, {
       deviceId: displayId,
@@ -56,17 +65,11 @@ export class WsHub {
     const conn = this.connections.get(displayId);
     if (!conn) return;
     this.connections.delete(displayId);
-    const display = store.displays.get(displayId);
-    if (display) {
-      display.status = 'offline';
-      store.displays.set(displayId, display);
-    }
-    const client = store.clients.get(conn.clientId);
-    if (client) {
-      client.status = 'offline';
-      client.lastSeenAt = new Date().toISOString();
-      store.clients.set(conn.clientId, client);
-    }
+    store.displays.update(displayId, { status: 'offline' });
+    store.clients.updateStatus(conn.clientId, 'offline');
+    eventBus.publish(
+      createDomainEvent(DomainEvent.CLIENT_DISCONNECTED, { clientId: conn.clientId }),
+    );
     eventBus.publish(
       createDomainEvent(DomainEvent.DEVICE_DISCONNECTED, { displayId }),
     );
@@ -75,12 +78,9 @@ export class WsHub {
   authenticate(token: string | undefined): { clientId: string; displayId: string } | null {
     const client = getClientByToken(token);
     if (!client || client.role !== 'display') return null;
-    for (const [displayId, display] of store.displays) {
-      if (display.clientId === client.id) {
-        return { clientId: client.id, displayId };
-      }
-    }
-    return null;
+    const display = store.displays.findByClientId(client.id);
+    if (!display) return null;
+    return { clientId: client.id, displayId: display.id };
   }
 
   handleMessage(displayId: string, raw: string): void {
@@ -97,12 +97,10 @@ export class WsHub {
       const deliveryId = payload.pushRecordId;
       if (deliveryId) {
         markDeliveryDelivered(deliveryId);
-        const display = store.displays.get(displayId);
-        if (display) {
-          display.lastAckAt = payload.receivedAt;
-          display.currentKanbanId = payload.kanbanId;
-          store.displays.set(displayId, display);
-        }
+        store.displays.update(displayId, {
+          lastAckAt: payload.receivedAt,
+          currentKanbanId: payload.kanbanId,
+        });
       }
     }
   }
@@ -112,13 +110,18 @@ export class WsHub {
   }
 
   restoreSnapshot(displayId: string): void {
-    const snap = store.snapshots.get(displayId);
+    const snap = store.snapshots.getLatest(displayId);
     if (!snap) return;
     this.sendToDisplay(displayId, WsTransportEvent.SNAPSHOT_RESTORE, {
       kanbanId: snap.kanbanId,
       content: snap.content,
       sequence: snap.sequence,
     });
+  }
+
+  isDisplayOnline(displayId: string): boolean {
+    const conn = this.connections.get(displayId);
+    return !!conn && conn.ws.readyState === conn.ws.OPEN;
   }
 
   private sendToDisplay(
@@ -162,6 +165,13 @@ export class WsHub {
       if (ws.readyState === ws.OPEN) ws.ping();
       else clearInterval(heartbeat);
     }, config.wsHeartbeatMs);
+
+    ws.on('pong', () => {
+      const client = store.clients.getById(auth.clientId);
+      if (client) {
+        store.clients.updateStatus(auth.clientId, client.status);
+      }
+    });
 
     ws.on('close', () => {
       clearInterval(heartbeat);

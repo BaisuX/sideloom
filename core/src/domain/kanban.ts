@@ -23,7 +23,7 @@ export function createKanban(input: {
     createdAt: now,
     updatedAt: now,
   };
-  store.kanbans.set(kanban.id, kanban);
+  store.kanbans.create(kanban);
   eventBus.publish(createDomainEvent(DomainEvent.KANBAN_CREATED, { kanbanId: kanban.id }));
   return kanban;
 }
@@ -32,7 +32,7 @@ export function updateKanban(
   id: string,
   patch: Partial<Pick<Kanban, 'name' | 'content' | 'config' | 'status' | 'type'>>,
 ): Kanban {
-  const existing = store.kanbans.get(id);
+  const existing = store.kanbans.getById(id);
   if (!existing) {
     throw Object.assign(new Error('Kanban not found'), { code: 'KANBAN_NOT_FOUND' });
   }
@@ -42,7 +42,7 @@ export function updateKanban(
     version: existing.version + 1,
     updatedAt: new Date().toISOString(),
   };
-  store.kanbans.set(id, updated);
+  store.kanbans.update(id, updated);
   eventBus.publish(createDomainEvent(DomainEvent.KANBAN_UPDATED, { kanbanId: id, version: updated.version }));
   return updated;
 }
@@ -55,23 +55,21 @@ export function deleteKanban(id: string): void {
 }
 
 export function getKanban(id: string): Kanban | undefined {
-  return store.kanbans.get(id);
+  return store.kanbans.getById(id);
 }
 
 export function listKanbans(): Kanban[] {
-  return [...store.kanbans.values()];
+  return store.kanbans.list();
 }
 
 export function findDisplayIdForClient(clientId: string): string | undefined {
-  for (const [displayId, display] of store.displays) {
-    if (display.clientId === clientId) return displayId;
-  }
-  return undefined;
+  const display = store.displays.findByClientId(clientId);
+  return display?.id;
 }
 
 export function resolveTargetDisplayId(deviceId?: string, clientId?: string): string | undefined {
-  if (deviceId && store.displays.has(deviceId)) return deviceId;
+  if (deviceId && store.displays.getById(deviceId)) return deviceId;
   if (clientId) return findDisplayIdForClient(clientId);
-  const first = store.displays.values().next().value;
+  const first = store.displays.list()[0];
   return first?.id;
 }

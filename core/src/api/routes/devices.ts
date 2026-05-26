@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
-import type { PairDeviceRequest } from '@sideloom/shared';
+import type { PairDeviceRequest, ClientRole } from '@sideloom/shared';
 import { buildWsUrl, config } from '../../config.js';
-import { listDisplayClients, registerDisplayClient } from '../../domain/client.js';
+import { listDisplayClients, registerApiClient, registerDisplayClient } from '../../domain/client.js';
 import { store } from '../../infra/store.js';
 
 export async function deviceRoutes(app: FastifyInstance): Promise<void> {
@@ -34,9 +34,31 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
     }
   });
 
+  app.post<{
+    Body: { name: string; role: ClientRole; apiToken?: string };
+  }>('/devices/register', async (request, reply) => {
+    const { name, role, apiToken } = request.body ?? {};
+    if (!name || !role) {
+      return reply.status(400).send({
+        error: { code: 'VALIDATION_ERROR', message: 'name and role are required' },
+      });
+    }
+    if (role !== 'producer' && role !== 'controller') {
+      return reply.status(400).send({
+        error: { code: 'VALIDATION_ERROR', message: 'role must be producer or controller' },
+      });
+    }
+    const client = registerApiClient({ name, role, apiToken });
+    return {
+      clientId: client.id,
+      token: client.token,
+      role: client.role,
+    };
+  });
+
   app.get('/devices', async () => {
     const devices = listDisplayClients().map((client) => {
-      const display = [...store.displays.values()].find((d) => d.clientId === client.id);
+      const display = store.displays.findByClientId(client.id);
       return {
         deviceId: display?.id ?? client.id,
         clientId: client.id,

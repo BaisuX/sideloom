@@ -8,6 +8,7 @@ import { deviceRoutes, logDevPairingHint } from './routes/devices.js';
 import { kanbanRoutes } from './routes/kanbans.js';
 import { pushRoutes } from './routes/push.js';
 import { pushRecordRoutes } from './routes/push-records.js';
+import { subscriptionRoutes } from './routes/subscriptions.js';
 import { logger } from '../infra/logger.js';
 
 export async function createServer() {
@@ -30,6 +31,7 @@ export async function createServer() {
 
       api.addHook('preHandler', authMiddleware);
       await api.register(kanbanRoutes);
+      await api.register(subscriptionRoutes);
       await api.register(async (instance) => pushRoutes(instance, wsHub));
       await api.register(pushRecordRoutes);
     },

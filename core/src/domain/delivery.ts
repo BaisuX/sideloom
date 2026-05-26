@@ -17,6 +17,7 @@ export function createDelivery(input: {
     throw Object.assign(new Error('Kanban not found'), { code: 'KANBAN_NOT_FOUND' });
   }
 
+  const now = new Date().toISOString();
   const delivery: Delivery = {
     id: randomUUID(),
     kanbanId: input.kanbanId,
@@ -26,16 +27,10 @@ export function createDelivery(input: {
     kanbanVersion: kanban.version,
     contentSnapshot: kanban.content,
     correlationId: input.correlationId,
-    createdAt: new Date().toISOString(),
+    createdAt: now,
   };
 
-  store.deliveries.set(delivery.id, delivery);
-  const seq = (store.snapshots.get(input.displayId)?.sequence ?? 0) + 1;
-  store.snapshots.set(input.displayId, {
-    kanbanId: input.kanbanId,
-    content: kanban.content,
-    sequence: seq,
-  });
+  store.deliveries.create(delivery);
 
   eventBus.publish(
     createDomainEvent(DomainEvent.KANBAN_PUSH_REQUESTED, {
@@ -44,17 +39,40 @@ export function createDelivery(input: {
       displayId: input.displayId,
     }, { correlationId: input.correlationId }),
   );
-  eventBus.publish(
-    createDomainEvent(DomainEvent.DELIVERY_STARTED, {
-      deliveryId: delivery.id,
-    }, { correlationId: input.correlationId }),
-  );
 
   return delivery;
 }
 
+export function startDelivery(deliveryId: string): Delivery {
+  const delivery = store.deliveries.getById(deliveryId);
+  if (!delivery) {
+    throw Object.assign(new Error('Delivery not found'), { code: 'DELIVERY_NOT_FOUND' });
+  }
+  if (delivery.status !== 'pending') {
+    throw Object.assign(new Error(`Cannot start delivery in status: ${delivery.status}`), { code: 'INVALID_STATE' });
+  }
+
+  const updated: Delivery = {
+    ...delivery,
+    status: 'delivering',
+  };
+  store.deliveries.update(deliveryId, updated);
+
+  const existing = store.snapshots.listByDisplayAndKanban(delivery.displayId, delivery.kanbanId);
+  const seq = (existing.length > 0 ? existing[existing.length - 1].sequence : 0) + 1;
+  store.snapshots.save(delivery.displayId, delivery.kanbanId, delivery.contentSnapshot, seq);
+
+  eventBus.publish(
+    createDomainEvent(DomainEvent.DELIVERY_STARTED, {
+      deliveryId,
+    }, { correlationId: delivery.correlationId }),
+  );
+
+  return updated;
+}
+
 export function markDeliveryDelivered(deliveryId: string): Delivery {
-  const delivery = store.deliveries.get(deliveryId);
+  const delivery = store.deliveries.getById(deliveryId);
   if (!delivery) {
     throw Object.assign(new Error('Delivery not found'), { code: 'DELIVERY_NOT_FOUND' });
   }
@@ -63,13 +81,30 @@ export function markDeliveryDelivered(deliveryId: string): Delivery {
     status: 'delivered',
     deliveredAt: new Date().toISOString(),
   };
-  store.deliveries.set(deliveryId, updated);
+  store.deliveries.update(deliveryId, updated);
   eventBus.publish(
     createDomainEvent(DomainEvent.DELIVERY_SUCCEEDED, { deliveryId }),
   );
   return updated;
 }
 
+export function markDeliveryFailed(deliveryId: string): Delivery {
+  const delivery = store.deliveries.getById(deliveryId);
+  if (!delivery) {
+    throw Object.assign(new Error('Delivery not found'), { code: 'DELIVERY_NOT_FOUND' });
+  }
+  const updated: Delivery = {
+    ...delivery,
+    status: 'failed',
+    failedAt: new Date().toISOString(),
+  };
+  store.deliveries.update(deliveryId, updated);
+  eventBus.publish(
+    createDomainEvent(DomainEvent.DELIVERY_FAILED, { deliveryId }),
+  );
+  return updated;
+}
+
 export function getDelivery(id: string): Delivery | undefined {
-  return store.deliveries.get(id);
+  return store.deliveries.getById(id);
 }

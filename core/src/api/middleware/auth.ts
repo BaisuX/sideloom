@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { getClientByToken } from '../../domain/client.js';
 
-const PUBLIC_PATHS = new Set(['/health', '/devices/pair']);
+const PUBLIC_PATHS = new Set(['/health', '/devices/pair', '/devices/register']);
 
 export async function authMiddleware(
   request: FastifyRequest,
@@ -21,6 +21,7 @@ export async function authMiddleware(
     return;
   }
 
+  client.lastSeenAt = new Date().toISOString();
   request.sideloomClient = client;
 }
 

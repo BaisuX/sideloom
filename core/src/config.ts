@@ -1,4 +1,5 @@
-import { networkInterfaces } from 'node:os';
+import { networkInterfaces, homedir } from 'node:os';
+import { join } from 'node:path';
 
 function resolveLanHost(): string {
   const nets = networkInterfaces();
@@ -18,6 +19,12 @@ const host = process.env.SIDELOOM_HOST ?? '0.0.0.0';
 const port = Number(process.env.SIDELOOM_PORT ?? 3000);
 const publicHost = process.env.SIDELOOM_PUBLIC_HOST ?? resolveLanHost();
 
+function resolveDbPath(): string {
+  const env = process.env.SIDELOOM_DB_PATH;
+  if (env) return env;
+  return join(homedir(), '.sideloom', 'sideloom.db');
+}
+
 export const config = {
   host,
   port,
@@ -27,6 +34,7 @@ export const config = {
   wsHeartbeatMs: Number(process.env.SIDELOOM_WS_HEARTBEAT_MS ?? 30_000),
   apiPrefix: '/api',
   wsPath: '/ws',
+  dbPath: resolveDbPath(),
 } as const;
 
 export function buildHttpBaseUrl(): string {
