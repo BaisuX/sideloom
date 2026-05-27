@@ -19,6 +19,7 @@ export class BoardRenderer {
   private onOpenSettings: () => void;
   private gatewayEnabled = false;
   private lastGatewayPush: LastGatewayPush | undefined;
+  private collapsedCols: Set<ColumnId> = new Set();
 
   constructor(
     containerEl: HTMLElement,
@@ -85,10 +86,16 @@ export class BoardRenderer {
   // ---- 私有方法 ----
 
   private renderHeader(): void {
+    // 自动更新看板日期为当天
+    const today = new Date().toISOString().slice(0, 10);
+    if (this.data.boardDate !== today) {
+      this.data.boardDate = today;
+      this.scheduleSave();
+    }
+
     const header = this.containerEl.createEl('header', { cls: 'leaf-titlebar' });
     const left = header.createDiv();
     left.createEl('h1', { text: '任务清单' });
-    left.createEl('span', { cls: 'meta', text: `board.json · 防抖 ${SAVE_DEBOUNCE_MS}ms` });
 
     const toolbar = header.createDiv({ cls: 'toolbar' });
 
@@ -123,12 +130,9 @@ export class BoardRenderer {
     if (this.gatewayEnabled) {
       const gwStatus = toolbar.createDiv({ cls: 'gateway-status-indicator' });
       if (this.lastGatewayPush) {
-        const time = new Date(this.lastGatewayPush.at).toLocaleTimeString();
         gwStatus.createSpan({ cls: 'gateway-dot gateway-synced', text: '●' });
-        gwStatus.createSpan({ cls: 'meta', text: `Sideloom · ${time}` });
       } else {
         gwStatus.createSpan({ cls: 'gateway-dot gateway-ready', text: '○' });
-        gwStatus.createSpan({ cls: 'meta', text: 'Gateway 就绪' });
       }
     }
   }
@@ -158,15 +162,39 @@ export class BoardRenderer {
   }
 
   private renderColumn(grid: HTMLElement, colId: ColumnId): void {
-    const col = grid.createEl('section', { cls: 'board-col' });
+    const isCollapsible = colId === 'inbox' || colId === 'schedule';
+    const isCollapsed = this.collapsedCols.has(colId);
+
+    const col = grid.createEl('section', { cls: `board-col${isCollapsed ? ' collapsed' : ''}` });
     col.dataset.col = colId;
 
-    // 列头（无警示语的列用占位保持四列对齐）
+    // 列头
     const head = col.createDiv({ cls: 'col-head' });
-    head.createEl('h2', { text: COLUMN_NAMES[colId] });
-    const warnText = COLUMN_WARNINGS[colId] ?? '\u00a0';
+    const headTitle = head.createDiv({ cls: 'col-head-title' });
+    headTitle.createEl('h2', { text: COLUMN_NAMES[colId] });
+    if (isCollapsible) {
+      const collapseBtn = headTitle.createEl('button', {
+        cls: 'btn btn-ghost btn-collapse',
+        text: isCollapsed ? '▸' : '▾',
+      });
+      collapseBtn.title = isCollapsed ? '展开' : '收起';
+      collapseBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (this.collapsedCols.has(colId)) {
+          this.collapsedCols.delete(colId);
+        } else {
+          this.collapsedCols.add(colId);
+        }
+        this.render();
+        this.containerEl.focus();
+      });
+    }
+    const warnText = COLUMN_WARNINGS[colId] ?? ' ';
     const warnCls = COLUMN_WARNINGS[colId] ? 'warn' : 'warn warn-placeholder';
     head.createEl('p', { cls: warnCls, text: warnText });
+
+    // 收起状态不渲染表格内容
+    if (isCollapsed) return;
 
     // 表格
     const wrap = col.createDiv({ cls: 'board-table-wrap' });
@@ -230,33 +258,63 @@ export class BoardRenderer {
     // 备注格
     this.createCell(tr, colId, index, 1, row.note);
 
-    // 状态格（仅 next 列）
+    // 状态格（仅 next 列）- 支持拖选
     if (colId === 'next') {
-      const td = tr.createEl('td');
-      const cell = td.createDiv({
-        cls: `cell status-cell ${STATUS_CLASS[row.status] || 'status-empty'}`,
-      });
-      cell.dataset.table = colId;
-      cell.dataset.row = String(index);
-      cell.dataset.col = '2';
-      cell.dataset.status = row.status;
-      cell.tabIndex = -1;
-      const pill = cell.createEl('span', { cls: 'status-pill', text: statusLabel(row.status) });
-
-      // 单击打开状态菜单
-      cell.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.endEdit();
-        this.statusMenu.open(cell, (newStatus: string) => {
-          cell.dataset.status = newStatus;
-          cell.className = `cell status-cell selected ${STATUS_CLASS[newStatus] || 'status-empty'}`;
-          pill.textContent = statusLabel(newStatus);
-          const boardRow = this.data.columns[colId][index];
-          if (boardRow) boardRow.status = newStatus;
-          this.scheduleSave();
-        });
-      });
+      this.createStatusCell(tr, colId, index, row.status);
     }
+  }
+
+  private createStatusCell(tr: HTMLElement, colId: ColumnId, row: number, status: string): void {
+    const td = tr.createEl('td');
+    const cell = td.createDiv({
+      cls: `cell status-cell ${STATUS_CLASS[status] || 'status-empty'}`,
+    });
+    cell.dataset.table = colId;
+    cell.dataset.row = String(row);
+    cell.dataset.col = '2';
+    cell.dataset.status = status;
+    cell.tabIndex = -1;
+    const pill = cell.createEl('span', { cls: 'status-pill', text: statusLabel(status) });
+
+    // mousedown → 选区（支持拖选）
+    let startX = 0, startY = 0;
+    cell.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      startX = e.clientX;
+      startY = e.clientY;
+      this.containerEl.focus();
+      this.statusMenu.close();
+      this.endEdit();
+      const coord: CellCoord = { table: colId, row, col: 2 };
+      if (e.shiftKey && this.selectionModel.getSelection()) {
+        this.selectionModel.extendTo(coord);
+      } else {
+        this.selectionModel.startSelection(coord);
+        this.isDragging = true;
+      }
+      this.applySelectionUI();
+    });
+
+    // mouseover → 拖选
+    cell.addEventListener('mouseover', () => {
+      if (!this.isDragging) return;
+      this.selectionModel.extendTo({ table: colId, row, col: 2 });
+      this.applySelectionUI();
+    });
+
+    // 单击打开状态菜单（拖选后不弹出）
+    cell.addEventListener('click', (e) => {
+      if (Math.abs(e.clientX - startX) > 5 || Math.abs(e.clientY - startY) > 5) return;
+      e.stopPropagation();
+      this.statusMenu.open(cell, (newStatus: string) => {
+        cell.dataset.status = newStatus;
+        cell.className = `cell status-cell selected ${STATUS_CLASS[newStatus] || 'status-empty'}`;
+        pill.textContent = statusLabel(newStatus);
+        const boardRow = this.data.columns[colId][row];
+        if (boardRow) boardRow.status = newStatus;
+        this.scheduleSave();
+      });
+    });
   }
 
   private createCell(tr: HTMLElement, colId: ColumnId, row: number, col: number, value: string): HTMLDivElement {
@@ -273,6 +331,7 @@ export class BoardRenderer {
       if (e.button !== 0) return;
       this.containerEl.focus();
       this.statusMenu.close();
+      this.endEdit();
       const coord: CellCoord = { table: colId, row, col };
       if (e.shiftKey && this.selectionModel.getSelection()) {
         this.selectionModel.extendTo(coord);
@@ -343,6 +402,9 @@ export class BoardRenderer {
     cell.classList.remove('editing');
     delete cell.dataset.prev;
     this.editingCell = null;
+
+    // 编辑结束后恢复容器焦点，确保方向键可用
+    this.containerEl.focus();
 
     if (!revert && opts?.appendRow && colIdx === 0) {
       this.maybeAppendRowAfterEdit(colId, rowIdx, colIdx);
