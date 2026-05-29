@@ -4,14 +4,5 @@ dist/
 .specstory/
 .opencode/
 
-# test-vault personal config
-test-vault/.obsidian/app.json
-test-vault/.obsidian/appearance.json
-test-vault/.obsidian/core-plugins.json
-test-vault/.obsidian/workspace.json
-
-# test-vault user content
-test-vault/*.md
-
 # old plugin data
 test-vault/.obsidian/plugins/sideloom/data.json
