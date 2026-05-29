@@ -55,6 +55,11 @@ export class BoardRenderer {
 
     const scroll = main.createDiv({ cls: 'board-scroll' });
     const grid = scroll.createDiv({ cls: 'board-grid' });
+    // 动态设置网格列：折叠列占最小宽度，展开列平分剩余空间
+    const colTemplates = COLUMN_IDS.map(id =>
+      this.collapsedCols.has(id) ? 'minmax(60px, 100px)' : '1fr'
+    );
+    grid.style.gridTemplateColumns = colTemplates.join(' ');
     for (const colId of COLUMN_IDS) {
       this.renderColumn(grid, colId);
     }
@@ -242,11 +247,13 @@ export class BoardRenderer {
   }
 
   private addRows(colId: ColumnId, count: number): void {
+    const startIdx = this.data.columns[colId].length;
     for (let i = 0; i < count; i++) {
-      this.data.columns[colId].push({ id: crypto.randomUUID(), item: '', note: '', status: '' });
+      const row = { id: crypto.randomUUID(), item: '', note: '', status: '' };
+      this.data.columns[colId].push(row);
+      this.appendRowElement(colId, row, startIdx + i);
     }
     this.scheduleSave();
-    this.render();
     this.containerEl.focus();
   }
 
@@ -459,7 +466,8 @@ export class BoardRenderer {
     if (!row || (!row.item.trim() && !row.note.trim())) return;
     rows.push({ id: crypto.randomUUID(), item: '', note: '', status: '' });
     this.scheduleSave();
-    this.render();
+    const newRow = rows[rows.length - 1];
+    if (newRow) this.appendRowElement(colId, newRow, rows.length - 1);
     this.selectionModel.startSelection({ table: colId, row: rowIdx + 1, col: focusCol });
     this.applySelectionUI();
     this.containerEl.focus();
@@ -471,20 +479,21 @@ export class BoardRenderer {
     if (!sel) return;
     for (let r = sel.r0; r <= sel.r1; r++) {
       for (let c = sel.c0; c <= sel.c1; c++) {
+        const dataRow = this.data.columns[sel.table][r];
+        if (!dataRow) continue;
         if (c === 2 && sel.table === 'next') {
-          const dataRow = this.data.columns[sel.table][r];
-          if (dataRow) dataRow.status = '';
+          dataRow.status = '';
+        } else if (c === 0) {
+          dataRow.item = '';
+        } else if (c === 1) {
+          dataRow.note = '';
         } else {
-          const dataRow = this.data.columns[sel.table][r];
-          if (dataRow) {
-            if (c === 0) dataRow.item = '';
-            else if (c === 1) dataRow.note = '';
-          }
+          continue;
         }
+        this.refreshCellValue(sel.table, r, c, '');
       }
     }
     this.scheduleSave();
-    this.render();
     this.applySelectionUI();
   }
 
@@ -496,14 +505,38 @@ export class BoardRenderer {
     const from = sel.r0;
     const to = sel.r1;
     const removeCount = to - from + 1;
+
+    // 移除 DOM 行
+    const table = this.containerEl.querySelector(`table[data-table-id="${sel.table}"]`) as HTMLTableElement;
+    if (table) {
+      const rows = table.querySelectorAll('tbody tr');
+      for (let i = to; i >= from; i--) {
+        const row = rows[i];
+        if (row) row.remove();
+      }
+    }
+
     if (removeCount >= col.length) {
       col.splice(0, col.length, { id: crypto.randomUUID(), item: '', note: '', status: '' });
+      const firstRow = col[0];
+      if (firstRow) this.appendRowElement(sel.table, firstRow, 0);
     } else {
       col.splice(from, removeCount);
     }
+
+    // 更新受影响行的 data-row 属性
+    if (table) {
+      const remainingRows = table.querySelectorAll('tbody tr');
+      remainingRows.forEach((tr, idx) => {
+        const cells = tr.querySelectorAll('.cell');
+        cells.forEach(cell => {
+          (cell as HTMLElement).dataset.row = String(idx);
+        });
+      });
+    }
+
     this.selectionModel.clearSelection();
     this.scheduleSave();
-    this.render();
     this.showToast(`已删除 ${removeCount} 行`);
   }
 
@@ -511,10 +544,49 @@ export class BoardRenderer {
   private ensureRows(table: ColumnId, totalRows: number): void {
     const col = this.data.columns[table];
     while (col.length < totalRows) {
-      col.push({ id: crypto.randomUUID(), item: '', note: '', status: '' });
+      const row = { id: crypto.randomUUID(), item: '', note: '', status: '' };
+      col.push(row);
+      this.appendRowElement(table, row, col.length - 1);
     }
-    // 需要重新渲染该列
-    this.render();
+  }
+
+  /** 追加单个 DOM 行到指定列表格 tbody */
+  private appendRowElement(colId: ColumnId, row: BoardRow, index: number): void {
+    const table = this.containerEl.querySelector(`table[data-table-id="${colId}"]`) as HTMLTableElement;
+    if (!table) return;
+    const tbody = table.querySelector('tbody');
+    if (!tbody) return;
+    const tr = tbody.createEl('tr');
+    this.createCell(tr, colId, index, 0, row.item);
+    this.createCell(tr, colId, index, 1, row.note);
+    if (colId === 'next') {
+      this.createStatusCell(tr, colId, index, row.status);
+    }
+  }
+
+  /** 更新单个 cell 的文本内容 */
+  private refreshCellValue(table: ColumnId, row: number, col: number, value: string): void {
+    const cell = this.findCell(table, row, col);
+    if (!cell) return;
+    if (cell.classList.contains('status-cell')) {
+      cell.dataset.status = value;
+      cell.className = `cell status-cell selected ${STATUS_CLASS[value] || 'status-empty'}`;
+      const pill = cell.querySelector('.status-pill');
+      if (pill) pill.textContent = statusLabel(value);
+    } else {
+      const textSpan = cell.querySelector('.item-text');
+      if (textSpan) textSpan.textContent = value;
+    }
+  }
+
+  /** 在选区位置进入编辑模式 */
+  private enterEditAtSelection(): void {
+    const sel = this.selectionModel.getSelection();
+    if (!sel) return;
+    const cell = this.findCell(sel.table, sel.r0, sel.c0);
+    if (!cell || cell.classList.contains('status-cell')) return;
+    const textSpan = cell.querySelector('.item-text') as HTMLElement;
+    if (textSpan) this.startEdit(cell, textSpan, sel.table, sel.r0, sel.c0);
   }
 
   /** 全局键盘事件 */
@@ -598,15 +670,32 @@ export class BoardRenderer {
 
       // Enter
       if (e.key === 'Enter') {
-        if (isNoteCol && !(e.metaKey || e.ctrlKey)) {
-          return; // 备注列 Enter 换行（contenteditable 默认行为）
-        }
-        e.preventDefault();
         const colId = this.editingCell.dataset.table as ColumnId;
         const rowIdx = parseInt(this.editingCell.dataset.row || '0', 10);
         const isLastRow = rowIdx === this.getMaxRow(colId);
-        const isItemCol = col === 0;
-        this.endEdit(false, { appendRow: isItemCol && isLastRow });
+
+        if (e.shiftKey) {
+          // Shift+Enter: 结束编辑 + 下移一行 + 自动编辑
+          e.preventDefault();
+          this.endEdit(false, { appendRow: false });
+          const nextRow = Math.min(rowIdx + 1, this.getMaxRow(colId));
+          this.selectionModel.startSelection({ table: colId, row: nextRow, col });
+          this.applySelectionUI();
+          this.enterEditAtSelection();
+          return;
+        }
+
+        // 事项列 Enter 或 备注列 Cmd/Ctrl+Enter: 结束编辑 + 下移
+        if (col === 0 || e.metaKey || e.ctrlKey) {
+          e.preventDefault();
+          this.endEdit(false, { appendRow: col === 0 && isLastRow });
+          const nextRow = Math.min(rowIdx + 1, this.getMaxRow(colId));
+          this.selectionModel.startSelection({ table: colId, row: nextRow, col });
+          this.applySelectionUI();
+          this.enterEditAtSelection();
+          return;
+        }
+        // 备注列普通 Enter: 换行（contenteditable 默认）
         return;
       }
 
@@ -626,9 +715,24 @@ export class BoardRenderer {
       return;
     }
 
+    // 非编辑态：可打印字符自动进入编辑
+    if (!this.editingCell && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const sel = this.selectionModel.getSelection();
+      if (sel) {
+        const cell = this.findCell(sel.table, sel.r0, sel.c0);
+        if (cell && !cell.classList.contains('status-cell')) {
+          const textSpan = cell.querySelector('.item-text') as HTMLElement;
+          if (textSpan) {
+            this.startEdit(cell, textSpan, sel.table, sel.r0, sel.c0);
+            return;
+          }
+        }
+      }
+    }
+
     // Delete / Backspace：清空选区
-    if (e.key === 'Delete' || e.key === 'Backspace') {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'Backspace') {
+    if (e.key === 'Delete' || e.code === 'Backspace') {
+      if ((e.metaKey || e.ctrlKey) && (e.key === 'Delete' || e.code === 'Backspace')) {
         e.preventDefault();
         this.deleteSelectedRows();
         return;
