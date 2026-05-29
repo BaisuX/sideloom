@@ -1,4 +1,22 @@
 {
+  "dailyNote": {
+    "templateFile": "daily/daily-template.md",
+    "outputFolder": "daily",
+    "fileNameFormat": "daily-{{date}}"
+  },
+  "newNote": {
+    "templateFile": "note/note-template.md",
+    "outputFolder": "note",
+    "fileNameFormat": "note-{{date}}"
+  },
+  "idea": {
+    "templateFile": "idea/idea-template.md",
+    "outputFolder": "idea",
+    "fileNameFormat": "idea-{{date}}"
+  },
+  "taskOutputFolder": "task",
+  "coreUrl": "ws://localhost:3000/ws",
+  "coreToken": "sk_3405c879a6fe4609bf1671b8e201ec86",
   "tasks": [
     {
       "id": "t1",

@@ -516,6 +516,57 @@
 .sideloom-dashboard .sl-icon.task  { color: var(--color-orange); }
 .sideloom-dashboard .sl-icon.idea  { color: var(--color-green); }
 
+/* ---- Device Status ---- */
+
+/* ---- Device Status Inline ---- */
+.sideloom-dashboard .sl-device-inline {
+  font-size: 11px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.sideloom-dashboard .sl-device-inline.sl-device-offline {
+  color: var(--text-faint);
+}
+.sideloom-dashboard .sl-device-inline.sl-device-online {
+  color: var(--color-green);
+}
+.sideloom-dashboard .sl-device-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.sideloom-dashboard .sl-device-dot.on {
+  background: var(--color-green);
+  box-shadow: 0 0 4px var(--color-green);
+}
+.sideloom-dashboard .sl-device-dot.off {
+  background: var(--text-faint);
+}
+
+/* ---- Push Button ---- */
+.sideloom-dashboard .sl-push-btn {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border: none;
+  border-radius: var(--radius-s);
+  padding: 3px 10px;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.sideloom-dashboard .sl-push-btn:hover {
+  background: var(--interactive-accent-hover);
+}
+.sideloom-dashboard .sl-push-btn.sl-pushed {
+  background: var(--color-green);
+}
+
 /* ---- Animations ---- */
 @keyframes sl-fadeUp {
   from { opacity: 0; transform: translateY(8px); }

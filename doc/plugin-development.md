@@ -20,8 +20,9 @@ plugin/
 ├── styles.css             # 仪表盘样式（.sideloom-dashboard 作用域，sl- 前缀）
 ├── main.js                # 构建产物（esbuild bundle）
 ├── src/
-│   ├── main.ts            # 插件入口：注册视图、ribbon、命令
-│   └── view.ts            # DashboardView：仪表盘视图逻辑
+│   ├── main.ts            # 插件入口：注册视图、ribbon、命令、设置页
+│   ├── view.ts            # DashboardView：仪表盘视图逻辑
+│   └── settings.ts        # 设置页：数据模型、SettingTab、文件/文件夹选择器
 └── dashboard.html         # 早期 HTML 原型（已不再同步维护，仅供参考）
 ```
 
@@ -121,19 +122,34 @@ plugin/
 
 | 按钮 | 行为 |
 |------|------|
-| 每日笔记 📝 | 调用 Daily Notes 插件（若启用）或创建 `daily-YYYYMMDD.md` |
-| 新笔记 📄 | 创建 `note-YYYYMMDD.md` 并在编辑区打开 |
-| 灵感 💡 | 创建 `idea-YYYYMMDD.md` 并在编辑区打开 |
+| 每日笔记 📝 | 调用 Daily Notes 插件（若启用）或按配置创建文件 |
+| 新笔记 📄 | 按配置创建文件并在编辑区打开 |
+| 灵感 💡 | 按配置创建文件并在编辑区打开 |
 
-文件如已存在则直接打开，不重复创建。
+文件如已存在则直接打开，不重复创建。每个快捷入口可通过设置页配置模板文件、输出目录和文件名格式。
 
-### 5. 样式主题适配
+### 5. 设置页
+
+在 Obsidian 设置 → Sideloom 中提供完整的插件配置：
+
+| 区域 | 配置项 | 说明 |
+|------|--------|------|
+| 每日笔记 | 模板文件 / 输出目录 / 文件名格式 | `{{date}}` → YYYYMMDD，`{{datetime}}` → YYYYMMDDHHmmss |
+| 新笔记 | 同上 | — |
+| 灵感 | 同上 | — |
+| 待办清单 | 输出目录 | 待办清单文件（sideloom-tasks*.md）存放目录 |
+
+- 模板文件和输出目录均支持文本输入 + "浏览"按钮（FuzzySuggestModal 选择器）
+- 新建文件时自动复制模板内容，输出目录不存在时自动递归创建
+- 设置通过 `obsidian` 原生 `loadData()` / `saveData()` 持久化
+
+### 6. 样式主题适配
 
 - 所有颜色使用 Obsidian CSS 变量（`--background-secondary`、`--text-normal`、`--interactive-accent`、`--color-green` 等）
 - 亮色/暗色主题自动切换，无需插件额外处理
 - 卡片 hover 渐变光效使用 `color-mix()` 动态混合主题色
 
-### 6. 布局
+### 7. 布局
 
 ```
 ┌──────────┬──────────────────────┐
@@ -148,17 +164,37 @@ plugin/
 
 CSS Grid 3 列布局。时间卡片占 1 列，快捷入口占 2 列，两者宽度之和与待办清单一致。列表区域 `max-height: 360px` 可滚动。
 
+## Core 集成（已实现）
+
+| 功能 | 说明 |
+|------|------|
+| WS 连接 | 插件启动时自动连接 Core，token 自动通过配对码获取 |
+| 自动注册 | 首次连接自动调用 POST /api/clients/pair 注册为 producer |
+| 自动推送 | 每次 saveTasksToFile() 后自动发送 kanban:sync 到 Core |
+| 手动推送 | 待办清单标题栏 📲 推送按钮，点击后推送当前清单 |
+| 设备状态 | 快捷入口卡片右侧内联显示手机在线/离线状态 |
+| 断线重连 | Core 断开后每 5 秒自动重连 |
+| 推送反馈 | 推送成功/失败通过 sync:status 消息 + Obsidian Notice 提示 |
+| 设置页 | Core 地址配置 + 连接/断开按钮 + 实时状态文字 |
+| 主题同步 | MutationObserver 监听 Obsidian 主题变化，发送 theme:update 到 Core（含 CSS 变量） |
+
+### WS 消息流
+
+```
+插件 -> Core:  kanban:sync    (保存任务时自动发送)
+插件 -> Core:  theme:update   (Obsidian 主题切换时自动发送)
+Core -> 插件:  device:online  (手机上线通知)
+Core -> 插件:  device:offline (手机离线通知)
+Core -> 插件:  sync:status    (推送送达/失败反馈)
+```
+
 ## 待实现功能
 
-| 功能 | 优先级 | 依赖 |
-|------|--------|------|
-| 与 Sideloom Core WebSocket 连接 | 高 | Core 服务就绪 |
-| 推送当前笔记到手机看板 | 高 | Core + Display App |
-| 自动同步 Obsidian 任务到看板 | 中 | Core 事件流 |
-| 拖拽排序待办事项 | 低 | — |
-| 待办编辑（双击修改文字/日期） | 低 | — |
-| 番茄钟/专注计时器 | 低 | — |
-| 从 MD 文件反向导入已有任务 | 低 | — |
+| 功能 | 优先级 |
+|------|--------|
+| 推送当前笔记内容到手机看板 | 中 |
+| 指定目标设备推送（多设备场景） | 低 |
+| 拖拽排序待办事项 | 低 |
 
 ## 构建与部署
 
@@ -182,20 +218,49 @@ cp main.js manifest.json styles.css ../test-vault/.obsidian/plugins/sideloom/
 
 ## 测试仓库
 
-项目根目录下 `test-vault/` 为测试用 Obsidian 仓库：
+项目根目录下 `test-vault/` 为测试用 Obsidian 仓库，预置了以下目录结构：
 
 ```
 test-vault/
+├── daily/
+│   └── daily-template.md        # 每日笔记模板
+├── note/
+│   └── note-template.md         # 新笔记模板
+├── idea/
+│   └── idea-template.md         # 灵感模板
+├── task/
+│   ├── sideloom-tasks.md         # 主待办清单
+│   └── sideloom-tasks-工作.md    # 自定义清单示例
 └── .obsidian/
     ├── community-plugins.json    # ["sideloom"] 已启用
     └── plugins/
         └── sideloom/
-            ├── main.js
-            ├── manifest.json
-            └── styles.css
+            ├── main.js           # 构建产物
+            ├── manifest.json     # 插件元数据
+            ├── styles.css        # 样式文件
+            └── data.json         # 设置数据（已配置四个目录路径）
 ```
 
-用 Obsidian 打开 `test-vault/` 目录即可加载插件进行调试。插件首次运行时会自动创建 `sideloom-tasks.md`。
+用 Obsidian 打开 `test-vault/` 目录即可加载插件进行调试。
+
+### 测试仓库预配置
+
+`data.json` 中已配置的默认值：
+
+| 模块 | 模板文件 | 输出目录 | 文件名格式 |
+|------|---------|---------|-----------|
+| 每日笔记 | `daily/daily-template.md` | `daily` | `daily-{{date}}` |
+| 新笔记 | `note/note-template.md` | `note` | `note-{{date}}` |
+| 灵感 | `idea/idea-template.md` | `idea` | `idea-{{date}}` |
+| 待办清单 | — | `task` | — |
+
+### 模板文件格式
+
+所有模板均使用 `{{date}}` 占位符，新建时自动替换为当前日期（YYYYMMDD）：
+
+- **每日笔记模板**：含 frontmatter（date）和"今日待办"区域
+- **新笔记模板**：含 frontmatter（date + tags）
+- **灵感模板**：含 frontmatter（date + idea 标签）
 
 ## 文件变更记录
 
@@ -219,4 +284,10 @@ test-vault/
 | 2026-05-29 | 多清单管理：下拉切换 + Modal 新建 |
 | 2026-05-29 | 添加排序功能（默认/优先级/截止日期） |
 | 2026-05-29 | 全局放大字体（13px 基准） |
-| 2026-05-29 | 时间 + 快捷入口宽度与待办清单对齐（1+2=3列） |
+| 2026-05-29 | 快捷入口支持设置页：可配置模板文件、输出目录、文件名格式 |
+| 2026-05-29 | 设置页新增待办清单输出目录配置 |
+| 2026-05-29 | test-vault 重构：按 daily/note/idea/task 分类存放模板和文件 |
+| 2026-05-29 | 下拉清单名称显示优化：剥离目录前缀和后缀，仅显示清单名称 |
+| 2026-05-29 | 对接 Core：WS 连接、自动配对注册、保存自动推送、设备状态显示 |
+| 2026-05-29 | 新增 📲 推送按钮，手动推送当前清单；设备状态移至快捷入口右侧内联 |
+| 2026-05-29 | 主题同步：MutationObserver 监听 Obsidian 主题切换，发送 theme:update（含 CSS 变量） |

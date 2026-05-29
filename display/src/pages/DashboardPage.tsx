@@ -1,0 +1,397 @@
+import { useState, useEffect, useRef, useCallback } from "react";
+import { useSearchParams, useNavigate } from "react-router-dom";
+import { useWebSocket, wsSend } from "../hooks/useWebSocket";
+import { parseTasks, parseMarkdown, PRIO_LABEL } from "../utils/parse";
+import { getDateInfo, formatPomo } from "../utils/time";
+import { getStore, setStore } from "../utils/store";
+import type { TaskItem } from "../utils/parse";
+import type { NoteBlock } from "../utils/parse";
+import "./DashboardPage.css";
+
+const POMO_TOTAL = 25 * 60;
+
+export function DashboardPage() {
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const isDemo = searchParams.get("demo") === "1";
+  const wsUrl = searchParams.get("ws") || (getStore().wsUrl as string) || null;
+
+  const { connected, onMessage } = useWebSocket(isDemo ? null : wsUrl);
+
+  const [clockTime, setClockTime] = useState("--:--");
+  const [dateSolar, setDateSolar] = useState("");
+  const [dateLunar, setDateLunar] = useState("");
+  const [analogAngles, setAnalogAngles] = useState({ h: 0, m: 0, s: 0 });
+
+  const [pomoSeconds, setPomoSeconds] = useState(POMO_TOTAL);
+  const [pomoRunning, setPomoRunning] = useState(false);
+  const pomoRef = useRef(POMO_TOTAL);
+  const pomoRunningRef = useRef(false);
+
+  const [tasks, setTasks] = useState<TaskItem[]>([]);
+  const [syncedTasks, setSyncedTasks] = useState<TaskItem[]>([]);
+  const [noteBlocks, setNoteBlocks] = useState<NoteBlock[]>([]);
+  const [lastSync, setLastSync] = useState("");
+
+  const [activeTab, setActiveTab] = useState<"notes" | "sync-tasks">("notes");
+
+  const [toast, setToast] = useState<{ msg: string; error?: boolean } | null>(null);
+  const [burnShift, setBurnShift] = useState(0);
+  const [wakeActive, setWakeActive] = useState(false);
+  const [burnActive, setBurnActive] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [themeMode, setThemeMode] = useState<"light" | "dark" | "follow">(() => {
+    return (getStore().themeMode as "light" | "dark" | "follow") || "follow";
+  });
+
+  // Apply theme to root
+  useEffect(() => {
+    if (themeMode === "light") {
+      document.documentElement.removeAttribute("data-theme");
+    } else if (themeMode === "dark") {
+      document.documentElement.setAttribute("data-theme", "dark");
+    }
+    // "follow" — don't force, let theme:update message decide
+  }, [themeMode]);
+
+  function setTheme(mode: "light" | "dark" | "follow") {
+    setThemeMode(mode);
+    setStore({ ...getStore(), themeMode: mode });
+    if (mode !== "follow") {
+      // 手动模式时清除跟随的 Obsidian 主题
+      if (mode === "dark") {
+        document.documentElement.setAttribute("data-theme", "dark");
+      } else {
+        document.documentElement.removeAttribute("data-theme");
+      }
+    }
+  }
+
+  // ---- WebSocket message handler ----
+  useEffect(() => {
+    if (isDemo) return;
+    const unsub = onMessage((msg) => {
+      if (msg.type === "kanban:update") {
+        const { content } = msg.payload as { name?: string; content?: string };
+        const parsed = parseTasks(content || "");
+
+        if (parsed.length > 0) {
+          setTasks(parsed);
+          setSyncedTasks(parsed);
+        } else if (content) {
+          setNoteBlocks(parseMarkdown(content));
+        } else {
+          setNoteBlocks([]);
+        }
+        setLastSync(new Date().toLocaleTimeString("zh-CN", { hour12: false }));
+        wsSend({ type: "kanban:ack", payload: {} });
+      }
+
+      if (msg.type === "theme:update" && themeMode === "follow") {
+        const mode = (msg.payload as any).mode as string;
+        if (mode === "dark") {
+          document.documentElement.setAttribute("data-theme", "dark");
+        } else {
+          document.documentElement.removeAttribute("data-theme");
+        }
+      }
+    });
+    return unsub;
+  }, [isDemo, onMessage, themeMode]);
+
+  // ---- Demo data ----
+  useEffect(() => {
+    if (!isDemo) return;
+    const demoTasks: TaskItem[] = [
+      { id: "d1", label: "项目进度汇报", priority: "high", due: "2026-05-31", done: false },
+      { id: "d2", label: "健身锻炼", priority: "medium", due: "2026-06-01", done: false },
+      { id: "d3", label: "给妈妈打电话", priority: "low", due: "2026-05-29", done: true },
+      { id: "d4", label: "产品需求评审", priority: "high", due: "2026-06-02", done: false },
+      { id: "d5", label: "学习设计系统", priority: "medium", due: "2026-06-03", done: false },
+    ];
+    setTasks(demoTasks);
+    setSyncedTasks(demoTasks);
+    setNoteBlocks(parseMarkdown("## 今日重点\n\n### 上午\n- 完成 Core 的 WebSocket Hub\n- 修复推送时序问题\n\n### 下午\n- 手机端 UI 开发\n- 三端联调测试"));
+    setLastSync(new Date().toLocaleTimeString("zh-CN", { hour12: false }));
+  }, [isDemo]);
+
+  // ---- Clock ----
+  useEffect(() => {
+    const tick = () => {
+      const info = getDateInfo();
+      setClockTime(info.time);
+      setDateSolar(info.solar);
+      setDateLunar(info.lunar);
+      setAnalogAngles({ h: info.hourAngle, m: info.minAngle, s: info.secAngle });
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  // ---- Pomodoro ----
+  useEffect(() => {
+    if (!pomoRunning) return;
+    const id = setInterval(() => {
+      const prev = pomoRef.current;
+      if (prev <= 0) {
+        setPomoRunning(false);
+        pomoRunningRef.current = false;
+        return;
+      }
+      const next = prev - 1;
+      pomoRef.current = next;
+      setPomoSeconds(next);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [pomoRunning]);
+
+  const pomoStart = () => {
+    if (pomoRunningRef.current) return;
+    if (pomoRef.current <= 0) { pomoRef.current = POMO_TOTAL; setPomoSeconds(POMO_TOTAL); }
+    pomoRunningRef.current = true;
+    setPomoRunning(true);
+  };
+  const pomoPause = () => { pomoRunningRef.current = false; setPomoRunning(false); };
+  const pomoReset = () => {
+    pomoRunningRef.current = false;
+    setPomoRunning(false);
+    pomoRef.current = POMO_TOTAL;
+    setPomoSeconds(POMO_TOTAL);
+  };
+
+  // ---- Burn-in Protection ----
+  useEffect(() => {
+    if (!burnActive) { setBurnShift(0); return; }
+    const id = setInterval(() => setBurnShift([2, -1, 0][Math.floor(Math.random() * 3)]), 60000);
+    return () => clearInterval(id);
+  }, [burnActive]);
+
+  // ---- Toast ----
+  const showToast = useCallback((msg: string, error?: boolean) => {
+    setToast({ msg, error });
+    setTimeout(() => setToast(null), 2200);
+  }, []);
+
+  // ---- Wake Lock ----
+  const toggleWake = async () => {
+    if (wakeActive) {
+      setWakeActive(false);
+      showToast("常亮已关闭");
+      return;
+    }
+    try {
+      await (navigator as any).wakeLock?.request("screen");
+      setWakeActive(true);
+      showToast("常亮已开启");
+    } catch {
+      showToast("常亮不支持此设备", true);
+    }
+  };
+
+  const toggleBurn = () => {
+    const next = !burnActive;
+    setBurnActive(next);
+    showToast(next ? "烧屏防护已开启" : "烧屏防护已关闭");
+  };
+
+  const reconnect = () => {
+    if (wsUrl) {
+      showToast("重新连接中…");
+      window.location.reload();
+    }
+  };
+
+  const goPair = () => navigate("/");
+
+  const doneCount = tasks.filter((t) => t.done).length;
+
+  function handPos(angle: number, len: number) {
+    const rad = ((angle - 90) * Math.PI) / 180;
+    return { x: 32 + len * Math.cos(rad), y: 32 + len * Math.sin(rad) };
+  }
+  const hh = handPos(analogAngles.h, 16);
+  const mh = handPos(analogAngles.m, 22);
+  const sh = handPos(analogAngles.s, 24);
+
+  return (
+    <div className="dashboard" style={{ transform: `translate(${burnShift}px, ${burnShift}px)` }}>
+      {/* Status Bar */}
+      <div className="status-bar">
+        <div className="status-left">
+          <span className={`status-dot ${connected || isDemo ? "on" : "off"}`} />
+          <span className="status-text">
+            {isDemo ? "演示模式" : connected ? "已连接" : "未连接"}
+          </span>
+        </div>
+        <span className="status-time">{clockTime}</span>
+      </div>
+
+      {/* Content Grid */}
+      <div className="main-grid">
+        {/* Left: Clock + Pomodoro */}
+        <div className="col-left">
+          <div className="card clock-card">
+            <div className="clock-inner">
+              <div className="clock-digital-wrap">
+                <span className="clock-digital">{clockTime}</span>
+                <span className="clock-date">{dateSolar}</span>
+                <span className="clock-lunar">{dateLunar}</span>
+              </div>
+              <svg width="46" height="46" viewBox="0 0 64 64" className="analog-svg">
+                <circle cx="32" cy="32" r="27" fill="none" stroke="#e2e4e9" strokeWidth="3" />
+                <line x1="32" y1="32" x2={hh.x} y2={hh.y} stroke="#2e3338" strokeWidth="2.2" strokeLinecap="round" />
+                <line x1="32" y1="32" x2={mh.x} y2={mh.y} stroke="#7c8391" strokeWidth="1.6" strokeLinecap="round" />
+                <line x1="32" y1="32" x2={sh.x} y2={sh.y} stroke="#ef4444" strokeWidth="0.8" strokeLinecap="round" />
+                <circle cx="32" cy="32" r="2" fill="#6c6cf0" />
+              </svg>
+            </div>
+          </div>
+
+          <div className="card pomo-card">
+            <div className="card-header">
+              <span className="card-title">番茄钟</span>
+              <span className="card-badge red">FOCUS</span>
+            </div>
+            <div className="pomo-body">
+              <svg width="54" height="54" viewBox="0 0 72 72" className="pomo-svg">
+                <circle cx="36" cy="36" r="27" fill="none" stroke="#e2e4e9" strokeWidth="5" />
+                <circle
+                  cx="36" cy="36" r="27"
+                  fill="none"
+                  stroke="#ef4444"
+                  strokeWidth="5"
+                  strokeDasharray="169.6"
+                  strokeDashoffset={169.6 * (1 - pomoSeconds / POMO_TOTAL)}
+                  strokeLinecap="round"
+                  transform="rotate(-90 36 36)"
+                />
+              </svg>
+              <span className="pomo-timer">{formatPomo(pomoSeconds)}</span>
+            </div>
+            <div className="pomo-actions">
+              <button className="btn" onClick={pomoPause}>暂停</button>
+              <button className="btn accent" onClick={pomoStart}>{pomoRunning ? "运行中" : "开始"}</button>
+              <button className="btn" onClick={pomoReset} style={{ fontSize: 9 }}>重置</button>
+            </div>
+          </div>
+        </div>
+
+        {/* Center: Note / Sync Tasks */}
+        <div className="card kanban-card">
+          <div className="kanban-tabs">
+            <button
+              className={`kanban-tab ${activeTab === "notes" ? "active" : ""}`}
+              onClick={() => setActiveTab("notes")}
+            >
+              当前笔记
+            </button>
+            <button
+              className={`kanban-tab ${activeTab === "sync-tasks" ? "active" : ""}`}
+              onClick={() => setActiveTab("sync-tasks")}
+            >
+              同步任务
+            </button>
+          </div>
+          <div className="card-scroll">
+            {activeTab === "notes" ? (
+              <div className="note-view">
+                {noteBlocks.length === 0 ? (
+                  <div className="task-empty">等待 Obsidian 推送笔记…</div>
+                ) : (
+                  noteBlocks.map((b, i) => {
+                    if (b.type === "h3") return <h3 key={i} className="note-h3">{b.value}</h3>;
+                    if (b.type === "h4") return <h4 key={i} className="note-h4">{b.value}</h4>;
+                    if (b.type === "li") return <div key={i} className="note-li">  {b.value}</div>;
+                    if (b.type === "quote") return <div key={i} className="note-quote">{b.value}</div>;
+                    return <div key={i} className="note-text">{b.value}</div>;
+                  })
+                )}
+              </div>
+            ) : (
+              <>
+                {lastSync && <div className="sync-time">上次同步: {lastSync}</div>}
+                {syncedTasks.length === 0 ? (
+                  <div className="task-empty">等待同步…</div>
+                ) : (
+                  syncedTasks.map((t) => <TaskRow key={t.id} task={t} />)
+                )}
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Right: Todo List */}
+        <div className="card todo-card">
+          <div className="card-header">
+            <span className="card-title">待办清单</span>
+            <span className="card-badge">{tasks.length ? `${doneCount}/${tasks.length}` : "0"}</span>
+          </div>
+          <div className="card-scroll">
+            {tasks.length === 0 ? (
+              <div className="task-empty">等待 Obsidian 推送待办清单…</div>
+            ) : (
+              tasks.map((t) => <TaskRow key={t.id} task={t} />)
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Dock */}
+      <div className="dock-row">
+        <button className="dock-btn" onClick={reconnect} aria-label="重新连接">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
+        </button>
+        <button className="dock-btn" onClick={goPair} aria-label="重新配对">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12" y2="18.01"/></svg>
+        </button>
+        <button className={`dock-btn ${wakeActive ? "active" : ""}`} onClick={toggleWake} aria-label="常亮模式">
+          <svg viewBox="0 0 24 24" fill={wakeActive ? "var(--accent)" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+        <button className={`dock-btn ${burnActive ? "active" : ""}`} onClick={toggleBurn} aria-label="烧屏防护">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </button>
+        <button className={`dock-btn ${showSettings ? "active" : ""}`} onClick={() => setShowSettings((v) => !v)} aria-label="设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+
+      {/* Toast */}
+      {toast && <div className={`toast ${toast.error ? "error" : ""}`} aria-live="polite">{toast.msg}</div>}
+
+      {/* Settings Menu */}
+      {showSettings && (
+        <div className="settings-menu">
+          <div className="menu-title">显示主题</div>
+          <label>
+            <input type="radio" name="theme" checked={themeMode === "light"} onChange={() => setTheme("light")} />
+            浅色
+          </label>
+          <label>
+            <input type="radio" name="theme" checked={themeMode === "dark"} onChange={() => setTheme("dark")} />
+            深色
+          </label>
+          <label>
+            <input type="radio" name="theme" checked={themeMode === "follow"} onChange={() => setTheme("follow")} />
+            跟随 Obsidian
+          </label>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TaskRow({ task }: { task: TaskItem }) {
+  return (
+    <div className={`task-item ${task.done ? "done" : ""}`}>
+      <div className="task-check">{task.done ? "✓" : ""}</div>
+      <div className="task-body">
+        <span className="task-label">{task.label}</span>
+        <div className="task-meta">
+          <span className={`task-priority ${task.priority}`}>{PRIO_LABEL[task.priority]}</span>
+          {task.due && <span className="task-due">{task.due}</span>}
+        </div>
+      </div>
+    </div>
+  );
+}

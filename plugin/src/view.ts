@@ -1,7 +1,9 @@
-import { ItemView, WorkspaceLeaf, Plugin, Modal, Setting } from "obsidian";
+import { ItemView, WorkspaceLeaf, Modal, Setting } from "obsidian";
+import type SideloomPlugin from "./main";
+import { QuickActionConfig, resolveFileName } from "./settings";
 
 export const VIEW_TYPE_SIDELOOM = "sideloom-dashboard-view";
-const MAIN_TASKS_FILE = "sideloom-tasks.md";
+const MAIN_TASKS_FILE_NAME = "sideloom-tasks.md";
 const TASKS_FILE_PREFIX = "sideloom-tasks";
 
 const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
@@ -30,16 +32,27 @@ let taskIdCounter = 10;
 const TASK_LINE_RE = /^- \[(.)\] (.+?)( \| priority:(high|medium|low))?( \| due:(\d{4}-\d{2}-\d{2}))?\s*$/;
 
 export class DashboardView extends ItemView {
-  private plugin: Plugin;
+  private plugin: SideloomPlugin;
   private clockInterval: number | null = null;
   private tasks: TaskItem[] = [];
-  private currentFile = MAIN_TASKS_FILE;
+  private currentFile: string;
   private activeFilter: FilterKey = "all";
   private activeSort: SortKey = "default";
 
-  constructor(leaf: WorkspaceLeaf, plugin: Plugin) {
+  constructor(leaf: WorkspaceLeaf, plugin: SideloomPlugin) {
     super(leaf);
     this.plugin = plugin;
+    this.currentFile = this.mainTasksPath;
+  }
+
+  private get mainTasksPath(): string {
+    const folder = this.plugin.settings.taskOutputFolder;
+    return folder ? `${folder}/${MAIN_TASKS_FILE_NAME}` : MAIN_TASKS_FILE_NAME;
+  }
+
+  private taskPath(name: string): string {
+    const folder = this.plugin.settings.taskOutputFolder;
+    return folder ? `${folder}/${name}` : name;
   }
 
   getViewType(): string {
@@ -75,6 +88,33 @@ export class DashboardView extends ItemView {
     this.contentEl.empty();
   }
 
+  updateDeviceStatus() {
+    const el = this.contentEl.querySelector("#sl-device-status-inline") as HTMLElement;
+    if (!el) return;
+
+    const connected = this.plugin.coreConnected;
+
+    if (!connected) {
+      el.innerHTML = '<span class="sl-device-dot off"></span> 未连接';
+      el.className = "sl-device-inline sl-device-offline";
+      return;
+    }
+
+    const displays = this.plugin.onlineDisplays;
+    el.className = "sl-device-inline sl-device-online";
+
+    if (displays.size === 0) {
+      el.innerHTML = '<span class="sl-device-dot on"></span> Core 已连接 · 等待设备';
+      return;
+    }
+
+    const names: string[] = [];
+    for (const [, name] of displays) {
+      names.push(name);
+    }
+    el.innerHTML = `<span class="sl-device-dot on"></span> ${names.join(", ")}`;
+  }
+
   // ---- File Management ----
 
   private async switchFile(path: string) {
@@ -88,16 +128,18 @@ export class DashboardView extends ItemView {
 
   private async createTaskFile(name: string) {
     const safe = name.replace(/[\\/:*?"<>|]/g, "-").trim() || "list";
-    const path = `sideloom-tasks-${safe}.md`;
+    const path = this.taskPath(`sideloom-tasks-${safe}.md`);
     const existing = this.app.vault.getAbstractFileByPath(path);
     if (!existing) {
+      await this.ensureFolder(this.plugin.settings.taskOutputFolder);
       await this.app.vault.create(path, "# Sideloom 待办清单\n");
     }
     await this.switchFile(path);
   }
 
   private fileName(path: string): string {
-    return path.replace(/\.md$/, "").replace(/^sideloom-tasks-?/, "") || "主清单";
+    const name = path.replace(/\.md$/, "").split("/").pop() || "";
+    return name.replace(/^sideloom-tasks-?/, "") || "主清单";
   }
 
   // ---- Markdown Task Persistence ----
@@ -141,7 +183,7 @@ export class DashboardView extends ItemView {
     } catch {
       // file doesn't exist
     }
-    if (this.currentFile === MAIN_TASKS_FILE) {
+    if (this.currentFile === this.mainTasksPath) {
       this.tasks = structuredClone(DEFAULT_TASKS);
       await this.saveTasksToFile();
     } else {
@@ -155,7 +197,15 @@ export class DashboardView extends ItemView {
     for (const t of this.tasks) {
       lines.push(this.taskToMarkdown(t));
     }
+    await this.ensureFolder(this.plugin.settings.taskOutputFolder);
     await this.app.vault.adapter.write(this.currentFile, lines.join("\n") + "\n");
+    this.pushToCore();
+  }
+
+  private pushToCore() {
+    if (!this.plugin.ws || this.plugin.ws.readyState !== WebSocket.OPEN) return;
+    const content = this.tasks.map((t) => this.taskToMarkdown(t)).join("\n");
+    this.plugin.sendKanbanSync(this.fileName(this.currentFile), content);
   }
 
   // ---- Archive ----
@@ -290,7 +340,10 @@ export class DashboardView extends ItemView {
         <div class="sl-card sl-col-span-2">
           <div class="sl-card-header">
             <span class="sl-card-title">快捷入口</span>
-            <span class="sl-card-badge">Quick</span>
+            <div class="sl-card-header-right">
+              <span id="sl-device-status-inline" class="sl-device-inline"></span>
+              <span class="sl-card-badge">Quick</span>
+            </div>
           </div>
           <div class="sl-quick-actions">
             <button class="sl-action-btn" data-action="daily-note">
@@ -312,6 +365,7 @@ export class DashboardView extends ItemView {
           <div class="sl-card-header">
             <span class="sl-card-title">待办清单</span>
             <div class="sl-card-header-right">
+              <button class="sl-push-btn" id="sl-push-btn" title="推送到手机">📲 推送</button>
               <select class="sl-file-select" id="sl-file-select">${this.buildFileOptions()}</select>
               <button class="sl-new-list-btn" id="sl-new-list-btn" title="新建清单">+</button>
             </div>
@@ -347,8 +401,13 @@ export class DashboardView extends ItemView {
   }
 
   private buildFileOptions(): string {
+    const folder = this.plugin.settings.taskOutputFolder;
     const files = this.app.vault.getFiles()
-      .filter((f) => f.name.startsWith(TASKS_FILE_PREFIX) && f.name.endsWith(".md") && !f.name.includes("archive"))
+      .filter((f) => {
+        if (!f.name.startsWith(TASKS_FILE_PREFIX) || !f.name.endsWith(".md") || f.name.includes("archive")) return false;
+        if (folder) return f.path.startsWith(folder + "/");
+        return !f.path.includes("/");
+      })
       .map((f) => f.path);
     if (files.length === 0) files.push(this.currentFile);
     return files
@@ -497,14 +556,55 @@ export class DashboardView extends ItemView {
     if (plugin?.instance?.openDailyNote) {
       await plugin.instance.openDailyNote();
     } else {
-      const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-      await this.createOrOpenFile(`daily-${dateStr}.md`);
+      await this.createQuickFile(this.plugin.settings.dailyNote);
     }
   }
 
   private async createFile(prefix: string) {
-    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-    await this.createOrOpenFile(`${prefix}-${dateStr}.md`);
+    const config =
+      prefix === "note"
+        ? this.plugin.settings.newNote
+        : this.plugin.settings.idea;
+    await this.createQuickFile(config);
+  }
+
+  private async createQuickFile(config: QuickActionConfig) {
+    const fileName = resolveFileName(config.fileNameFormat) + ".md";
+    const filePath = config.outputFolder
+      ? `${config.outputFolder}/${fileName}`
+      : fileName;
+
+    const existing = this.app.vault.getAbstractFileByPath(filePath);
+    if (existing) {
+      await this.app.workspace.openLinkText(filePath, "", false);
+      return;
+    }
+
+    let content = "";
+    if (config.templateFile) {
+      try {
+        content = await this.app.vault.adapter.read(config.templateFile);
+      } catch {
+        // template file not found, proceed with empty content
+      }
+    }
+
+    await this.ensureFolder(config.outputFolder);
+    await this.app.vault.create(filePath, content);
+    await this.app.workspace.openLinkText(filePath, "", false);
+  }
+
+  private async ensureFolder(folderPath: string) {
+    if (!folderPath) return;
+    const parts = folderPath.split("/");
+    let current = "";
+    for (const part of parts) {
+      current = current ? `${current}/${part}` : part;
+      const exists = this.app.vault.getAbstractFileByPath(current);
+      if (!exists) {
+        await this.app.vault.createFolder(current);
+      }
+    }
   }
 
   private async createOrOpenFile(fileName: string) {
@@ -546,6 +646,19 @@ export class DashboardView extends ItemView {
       new NewListModal(this.app, (name) => {
         if (name.trim()) this.createTaskFile(name.trim());
       }).open();
+    });
+
+    this.contentEl.querySelector("#sl-push-btn")?.addEventListener("click", () => {
+      this.pushToCore();
+      const btn = this.contentEl.querySelector("#sl-push-btn") as HTMLElement;
+      if (btn) {
+        btn.textContent = "✅ 已推送";
+        btn.classList.add("sl-pushed");
+        setTimeout(() => {
+          btn.textContent = "📲 推送";
+          btn.classList.remove("sl-pushed");
+        }, 1500);
+      }
     });
 
     this.contentEl.querySelector("#sl-sort-btn")?.addEventListener("click", () => {

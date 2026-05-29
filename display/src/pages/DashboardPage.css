@@ -1,0 +1,85 @@
+.dashboard {
+  width: 100vw; height: 100vh; display: flex; flex-direction: column;
+  background: var(--bg); overflow: hidden; transition: transform 0.5s;
+  position: relative;
+}
+
+/* ---- Status Bar ---- */
+.status-bar {
+  padding: 8px 18px 6px; display: flex; justify-content: space-between;
+  align-items: center; font-size: 12px; flex-shrink: 0;
+}
+.status-left { display: flex; align-items: center; gap: 5px; }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.status-dot.on { background: var(--green); }
+.status-dot.off { background: var(--red); }
+.status-text { color: var(--text-muted); font-size: 11px; font-weight: 500; }
+.status-time { font-weight: 600; color: var(--text-normal); font-size: 12px; }
+
+/* ---- Grid ---- */
+.main-grid {
+  flex: 1; display: grid;
+  grid-template-columns: 1fr 1.15fr 1.8fr;
+  gap: 10px; padding: 6px 18px 8px; overflow: hidden; min-height: 0;
+}
+.col-left { display: flex; flex-direction: column; gap: 10px; }
+
+/* ---- Clock ---- */
+.clock-card { align-items: center; justify-content: center; flex: 1; }
+.clock-inner { display: flex; align-items: center; justify-content: center; }
+.clock-digital-wrap { text-align: center; }
+.clock-digital { font-family: var(--font-mono); font-size: 34px; font-weight: 400; color: var(--text-normal); }
+.clock-date { display: block; font-size: 12px; color: var(--text-faint); }
+.clock-lunar { display: block; font-size: 10px; color: var(--text-faint); opacity: 0.7; margin-top: 1px; }
+.analog-svg { flex-shrink: 0; }
+
+/* ---- Pomodoro ---- */
+.pomo-card { flex: 1; }
+.pomo-body { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1; }
+.pomo-svg { flex-shrink: 0; }
+.pomo-timer { font-family: var(--font-mono); font-size: 24px; font-weight: 400; color: var(--text-normal); }
+.pomo-actions { display: flex; gap: 5px; justify-content: center; margin-top: 4px; }
+
+/* ---- Kanban ---- */
+.kanban-card { overflow: hidden; }
+.kanban-tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 6px; gap: 2px; flex-shrink: 0; }
+.kanban-tab {
+  padding: 4px 12px; font-size: 10px; font-weight: 500; color: var(--text-muted);
+  cursor: pointer; border: none; border-bottom: 2px solid transparent;
+  background: none; font-family: inherit;
+  transition: color 0.15s, border-color 0.15s;
+}
+.kanban-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* ---- Note ---- */
+.note-view { font-size: 11px; }
+.note-h3 { display: block; font-size: 12px; color: var(--text-normal); font-weight: 600; margin: 6px 0 2px; }
+.note-h4 { display: block; font-size: 10px; color: var(--accent); font-weight: 600; margin: 6px 0 2px; }
+.note-li { display: block; font-size: 10px; color: var(--text-muted); line-height: 1.5; padding-left: 4px; }
+.note-quote { font-size: 10px; color: var(--text-muted); border-left: 2px solid var(--accent); padding-left: 8px; margin: 4px 0; font-style: italic; opacity: 0.8; }
+.note-text { display: block; font-size: 10px; color: var(--text-muted); line-height: 1.5; }
+
+/* ---- Sync Time ---- */
+.sync-time { display: block; font-size: 9px; color: var(--text-faint); margin-bottom: 6px; }
+
+/* ---- Todo ---- */
+.todo-card { overflow: hidden; }
+
+/* ---- Dock ---- */
+.dock-row {
+  display: flex; justify-content: center; gap: 10px;
+  padding: 6px 18px 8px; flex-shrink: 0;
+}
+.dock-btn {
+  width: 34px; height: 34px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg-primary); border: 1px solid var(--border);
+  cursor: pointer; transition: background 0.15s; padding: 0;
+  color: var(--text-muted);
+}
+.dock-btn svg { width: 16px; height: 16px; }
+.dock-btn.active {
+  background: rgba(108, 108, 240, 0.1);
+  border-color: var(--accent);
+  color: var(--accent);
+}

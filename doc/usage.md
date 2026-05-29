@@ -1,0 +1,160 @@
+# Sideloom 使用说明
+
+## 系统概览
+
+```
+Obsidian 插件 ──WebSocket──> Core 中转服务 ──WebSocket──> 手机 Display
+ (管理待办)                     (配对+路由)                   (展示)
+```
+
+三端运行在同一局域网内。插件是唯一数据源（待办存储在 Obsidian vault 的 `.md` 文件中），Core 纯转发不存数据，手机只展示。
+
+---
+
+## 环境要求
+
+| 端 | 运行环境 |
+|----|----------|
+| Core | Node.js 20+, npm |
+| Plugin | Obsidian v1.5.0+ |
+| Display | 现代浏览器（Chrome/Safari）或手机 |
+
+---
+
+## 启动步骤
+
+### 1. 启动 Core
+
+```bash
+cd core
+npm install
+npm run dev
+```
+
+输出示例：
+```
+Sideloom Core v1.0.0
+─────────────────────
+HTTP  http://0.0.0.0:3000
+WS    ws://0.0.0.0:3000/ws
+       ws://192.168.1.10:3000/ws
+配对码  482917
+```
+
+Core 启动后终端会显示 6 位配对码，手机配对时需要输入。
+
+> **生产模式**：`npm run build && npm start`  
+> **自定义端口**：编辑 `~/.sideloom/config.json`
+
+---
+
+### 2. 加载插件
+
+```bash
+cd plugin
+npm install
+npm run build
+cp main.js manifest.json styles.css ../test-vault/.obsidian/plugins/sideloom/
+```
+
+用 Obsidian 打开 `test-vault/` 目录。插件自动连接到 Core（默认 `ws://localhost:3000/ws`）。
+
+**插件设置**（Obsidian → 设置 → Sideloom）：
+- **Core 地址**：默认可不改，如果 Core 在其他电脑需填写 `192.168.x.x:3000/ws`
+- **Core Token**：自动获取，无需手动填写
+- 页面底部显示连接状态，可手动连接/断开
+
+**启动后效果**：
+- 插件启动时自动连接 Core 并注册为 producer
+- 仪表盘快捷入口右侧显示 `● Core 已连接` 或手机名称
+- 每次修改待办（增/删/勾选/编辑）自动推送到手机
+
+---
+
+### 3. 打开手机 Display
+
+```bash
+cd display
+npm install
+npm run dev
+```
+
+手机浏览器打开 `http://<电脑IP>:5173`，进入配对页：
+1. 配对页自动显示 Core 的配对码
+2. 输入配对码 + 设备名称 → 点击"连接 Core"
+3. 成功后自动跳转仪表盘
+
+也可以构建为静态文件：`npm run build` → `dist/` 目录可用任意静态服务器托管。
+
+> **演示模式**：无需启动 Core，点击"跳过配对 · 查看演示"即可查看完整 UI。
+
+---
+
+## 日常使用
+
+### 插件待办 → 手机展示
+
+1. 打开 Obsidian，Sideloom 仪表盘自动打开
+2. 在待办清单中添加/修改/勾选任务
+3. **自动推送**：每次保存后自动推送到手机
+4. **手动推送**：点击待办清单标题栏的 `📲 推送` 按钮
+
+### 手机端功能
+
+| 功能 | 说明 |
+|------|------|
+| 待办清单 | 显示插件推送的任务，含优先级标签和截止日期 |
+| 当前笔记 | 非任务内容按 Markdown 格式渲染 |
+| 同步任务 | 原始同步数据，含同步时间 |
+| 时钟 | 实时数字时钟 + 模拟表盘 + 公历/农历日期 |
+| 番茄钟 | 25 分钟倒计时 + SVG 环形进度条 |
+| Dock 栏 | 重连 / 重新配对 / 常亮 / 烧屏防护 / 设置 |
+
+### 主题设置
+
+Display 支持三种主题模式，通过 Dock 栏最右侧齿轮图标切换：
+
+| 模式 | 说明 |
+|------|------|
+| **浅色** | 白底亮色主题，强制使用 |
+| **深色** | 暗色主题，`color-scheme: dark` |
+| **跟随 Obsidian** | 默认，插件切换 Obsidian 主题时自动同步 |
+
+主题偏好保存在本地浏览器，刷新后保持。
+
+---
+
+## 架构说明
+
+### 数据流向
+
+```
+插件保存 sideloom-tasks.md
+    ↓
+view.ts pushToCore() → main.ts sendKanbanSync()
+    ↓ WebSocket kanban:sync
+core/ws-hub.ts 接收 → 查找在线 display → 转发 kanban:update
+    ↓ WebSocket kanban:update
+display 接收 → 解析 Markdown → 渲染待办列表 → 发送 kanban:ack
+    ↓ WebSocket kanban:ack
+core/ws-hub.ts 转发 → plugin 收到 sync:status delivered
+```
+
+### 会话恢复
+
+- `~/.sideloom/clients.json` 保存所有已配对设备的 token
+- Display 在 localStorage 保存 token，下次打开自动连接
+- Core 重启后配对码会重新生成，已配对设备 token 仍有效
+- Core 重启后在线状态丢失，设备需重新连接
+
+---
+
+## 故障排查
+
+| 问题 | 检查项 |
+|------|--------|
+| 插件显示"未连接" | Core 是否启动？是否在相同机器？Core 端口是否正确？ |
+| 手机配对失败 | Core 地址是否正确？手机和电脑是否在同一局域网？配对码是否输入正确？ |
+| 推送后手机没反应 | 手机是否在线（插件仪表盘右侧查看）？手机是否在仪表盘页面？ |
+| Core 启动失败 | 端口 3000 是否被占用？`lsof -i:3000` 检查 |
+| 清除所有配对 | 删除 `~/.sideloom/clients.json`，Core 重启后重新配对 |
