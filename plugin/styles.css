@@ -1,0 +1,546 @@
+.sideloom-dashboard {
+  padding: 20px 16px 32px;
+  font-family: var(--font-interface), system-ui, sans-serif;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.sideloom-dashboard .sl-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+.sideloom-dashboard .sl-col-span-2 { grid-column: span 2; }
+.sideloom-dashboard .sl-col-span-3 { grid-column: span 3; }
+
+/* ---- Card ---- */
+.sideloom-dashboard .sl-card {
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  padding: 16px 18px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.25s, background 0.25s;
+}
+
+.sideloom-dashboard .sl-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(600px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), color-mix(in srgb, var(--interactive-accent) 8%, transparent), transparent 40%);
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.sideloom-dashboard .sl-card:hover::after { opacity: 1; }
+.sideloom-dashboard .sl-card:hover {
+  border-color: color-mix(in srgb, var(--interactive-accent) 30%, transparent);
+}
+
+.sideloom-dashboard .sl-card > * { position: relative; z-index: 1; }
+
+.sideloom-dashboard .sl-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  gap: 8px;
+}
+
+.sideloom-dashboard .sl-card-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sideloom-dashboard .sl-card-title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.sideloom-dashboard .sl-card-badge {
+  font-family: var(--font-monospace), monospace;
+  font-size: 12px;
+  color: var(--text-faint);
+  background: var(--background-primary);
+  padding: 3px 10px;
+  border-radius: 20px;
+  letter-spacing: 0.02em;
+}
+
+/* ---- Time Card ---- */
+.sideloom-dashboard .sl-time-card { text-align: center; }
+
+.sideloom-dashboard .sl-clock {
+  font-family: var(--font-monospace), monospace;
+  font-size: 44px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  color: var(--text-normal);
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.sideloom-dashboard .sl-clock-seconds {
+  font-size: 24px;
+  color: var(--text-faint);
+  margin-left: 2px;
+}
+
+.sideloom-dashboard .sl-date {
+  font-size: 14px;
+  color: var(--text-faint);
+  letter-spacing: 0.04em;
+  margin: 0;
+}
+
+/* ---- Add Task ---- */
+.sideloom-dashboard .sl-add-task {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.sideloom-dashboard .sl-add-task input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: 6px 10px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text-normal);
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.sideloom-dashboard .sl-add-task input[type="text"]:focus {
+  border-color: var(--interactive-accent);
+}
+
+.sideloom-dashboard .sl-add-task input[type="date"] {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: 5px 6px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text-muted);
+  outline: none;
+  cursor: pointer;
+  width: 122px;
+  flex-shrink: 0;
+}
+
+.sideloom-dashboard .sl-add-task select {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: 5px 6px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text-muted);
+  outline: none;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sideloom-dashboard .sl-add-task button {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border: none;
+  border-radius: var(--radius-s);
+  padding: 6px 14px;
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+
+.sideloom-dashboard .sl-add-task button:hover {
+  background: var(--interactive-accent-hover);
+}
+
+/* ---- Filter Bar ---- */
+.sideloom-dashboard .sl-filter-bar {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.sideloom-dashboard .sl-filter-btn {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: 4px 12px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.sideloom-dashboard .sl-filter-btn:hover {
+  color: var(--text-normal);
+  border-color: var(--interactive-accent);
+}
+
+.sideloom-dashboard .sl-filter-btn.active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-color: var(--interactive-accent);
+}
+
+.sideloom-dashboard .sl-filter-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--background-modifier-border);
+  margin: 0 4px;
+  align-self: center;
+}
+
+.sideloom-dashboard .sl-sort-btn {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: 4px 12px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.sideloom-dashboard .sl-sort-btn:hover {
+  color: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+}
+
+/* ---- File Selector ---- */
+.sideloom-dashboard .sl-file-select {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: 3px 8px;
+  font-size: 13px;
+  font-family: var(--font-monospace), monospace;
+  color: var(--text-muted);
+  outline: none;
+  cursor: pointer;
+  max-width: 130px;
+}
+
+.sideloom-dashboard .sl-new-list-btn {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: 3px 9px;
+  font-size: 15px;
+  font-family: inherit;
+  color: var(--text-muted);
+  cursor: pointer;
+  line-height: 1;
+  transition: all 0.2s;
+}
+
+.sideloom-dashboard .sl-new-list-btn:hover {
+  color: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+}
+
+/* ---- Task List ---- */
+.sideloom-dashboard .sl-task-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.sideloom-dashboard .sl-task-empty {
+  text-align: center;
+  padding: 20px 0;
+  font-size: 14px;
+  color: var(--text-faint);
+}
+
+.sideloom-dashboard .sl-task-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  transition: background 0.2s;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.sideloom-dashboard .sl-task-item:hover { background: var(--background-modifier-hover); }
+
+.sideloom-dashboard .sl-task-checkbox {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid var(--background-modifier-border);
+  background: transparent;
+  flex-shrink: 0;
+  margin-top: 1px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: transparent;
+}
+
+.sideloom-dashboard .sl-task-item.done .sl-task-checkbox {
+  background: var(--color-green);
+  border-color: var(--color-green);
+  color: var(--background-primary);
+}
+
+.sideloom-dashboard .sl-task-item.done .sl-task-label {
+  text-decoration: line-through;
+  color: var(--text-faint);
+}
+
+.sideloom-dashboard .sl-task-item.done .sl-task-meta {
+  opacity: 0.4;
+}
+
+.sideloom-dashboard .sl-task-label {
+  transition: color 0.2s;
+  flex: 1;
+  color: var(--text-normal);
+  min-width: 0;
+}
+
+.sideloom-dashboard .sl-task-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sideloom-dashboard .sl-task-due {
+  font-family: var(--font-monospace), monospace;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.sideloom-dashboard .sl-task-priority {
+  font-family: var(--font-monospace), monospace;
+  font-size: 11px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1.6;
+}
+
+.sideloom-dashboard .sl-task-priority.high   { background: color-mix(in srgb, var(--color-red) 20%, transparent); color: var(--color-red); }
+.sideloom-dashboard .sl-task-priority.medium { background: color-mix(in srgb, var(--color-orange) 20%, transparent); color: var(--color-orange); }
+.sideloom-dashboard .sl-task-priority.low    { background: color-mix(in srgb, var(--color-green) 20%, transparent); color: var(--color-green); }
+
+.sideloom-dashboard .sl-task-edit {
+  font-size: 12px;
+  color: var(--text-faint);
+  cursor: pointer;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 0.2s;
+  line-height: 1.5;
+  padding: 0 3px;
+}
+
+.sideloom-dashboard .sl-task-item:hover .sl-task-edit { opacity: 1; }
+.sideloom-dashboard .sl-task-edit:hover { color: var(--interactive-accent); }
+
+.sideloom-dashboard .sl-task-delete {
+  font-size: 12px;
+  color: var(--text-faint);
+  cursor: pointer;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 0.2s;
+  line-height: 1.5;
+  padding: 0 3px;
+}
+
+.sideloom-dashboard .sl-task-item:hover .sl-task-delete { opacity: 1; }
+.sideloom-dashboard .sl-task-delete:hover { color: var(--color-red); }
+
+/* ---- Inline Edit ---- */
+.sideloom-dashboard .sl-task-edit-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.sideloom-dashboard .sl-edit-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--background-primary);
+  border: 1px solid var(--interactive-accent);
+  border-radius: var(--radius-s);
+  padding: 5px 10px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text-normal);
+  outline: none;
+}
+
+.sideloom-dashboard .sl-edit-priority {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: 4px 6px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text-muted);
+  outline: none;
+  flex-shrink: 0;
+}
+
+.sideloom-dashboard .sl-edit-due {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: 4px 6px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text-muted);
+  outline: none;
+  width: 118px;
+  flex-shrink: 0;
+}
+
+.sideloom-dashboard .sl-edit-save,
+.sideloom-dashboard .sl-edit-cancel {
+  border: none;
+  border-radius: var(--radius-s);
+  padding: 5px 12px;
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sideloom-dashboard .sl-edit-save {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.sideloom-dashboard .sl-edit-save:hover { background: var(--interactive-accent-hover); }
+
+.sideloom-dashboard .sl-edit-cancel {
+  background: var(--background-modifier-border);
+  color: var(--text-muted);
+}
+
+.sideloom-dashboard .sl-edit-cancel:hover { color: var(--text-normal); }
+
+/* ---- Quick Actions ---- */
+.sideloom-dashboard .sl-quick-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.sideloom-dashboard .sl-action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 8px;
+  background: var(--background-primary);
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  transition: all 0.25s;
+  font-family: inherit;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  min-height: 84px;
+}
+
+.sideloom-dashboard .sl-action-btn:hover {
+  background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+  border-color: var(--interactive-accent);
+  color: var(--interactive-accent);
+  transform: translateY(-1px);
+}
+
+.sideloom-dashboard .sl-icon {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  font-size: 18px;
+  transition: all 0.25s;
+  flex-shrink: 0;
+}
+
+.sideloom-dashboard .sl-action-btn:hover .sl-icon {
+  background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
+  transform: scale(1.08);
+}
+
+.sideloom-dashboard .sl-icon.daily { color: var(--interactive-accent); }
+.sideloom-dashboard .sl-icon.task  { color: var(--color-orange); }
+.sideloom-dashboard .sl-icon.idea  { color: var(--color-green); }
+
+/* ---- Animations ---- */
+@keyframes sl-fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.sideloom-dashboard .sl-card {
+  animation: sl-fadeUp 0.4s ease both;
+}
+
+.sideloom-dashboard .sl-card:nth-child(1) { animation-delay: 0.03s; }
+.sideloom-dashboard .sl-card:nth-child(2) { animation-delay: 0.06s; }
+.sideloom-dashboard .sl-card:nth-child(3) { animation-delay: 0.09s; }
+.sideloom-dashboard .sl-card:nth-child(4) { animation-delay: 0.12s; }
+.sideloom-dashboard .sl-card:nth-child(5) { animation-delay: 0.15s; }
+
+/* ---- Responsive ---- */
+@media (max-width: 320px) {
+  .sideloom-dashboard .sl-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .sideloom-dashboard .sl-col-span-2,
+  .sideloom-dashboard .sl-col-span-3 { grid-column: span 1; }
+  .sideloom-dashboard .sl-clock { font-size: 32px; }
+  .sideloom-dashboard .sl-clock-seconds { font-size: 18px; }
+  .sideloom-dashboard .sl-add-task { flex-wrap: wrap; }
+}

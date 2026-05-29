@@ -1,0 +1,48 @@
+{
+  "tasks": [
+    {
+      "id": "t1",
+      "label": "完成 Sideloom 插件原型设计",
+      "priority": "high",
+      "done": false
+    },
+    {
+      "id": "t2",
+      "label": "Review 技术方案文档",
+      "priority": "high",
+      "done": true
+    },
+    {
+      "id": "t3",
+      "label": "同步本周任务到手机端",
+      "priority": "medium",
+      "done": false
+    },
+    {
+      "id": "t4",
+      "label": "整理灵感笔记分类标签",
+      "priority": "low",
+      "done": false
+    }
+  ],
+  "weekTasks": [
+    {
+      "id": "w1",
+      "label": "Obsidian 插件 UI 开发",
+      "dueLabel": "周五",
+      "dotColor": "accent"
+    },
+    {
+      "id": "w2",
+      "label": "后端 API 联调测试",
+      "dueLabel": "周六",
+      "dotColor": "warning"
+    },
+    {
+      "id": "w3",
+      "label": "文档更新 & 发布",
+      "dueLabel": "周日",
+      "dotColor": "success"
+    }
+  ]
+}

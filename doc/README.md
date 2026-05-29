@@ -12,6 +12,7 @@
 | [events.md](./events.md) | 领域事件规范（Envelope + 命名空间，与 event-model 互补） |
 | [protocol.md](./protocol.md) | 事件 Envelope、REST/WebSocket、MCP 适配、版本与扩展 |
 | [implementation-roadmap.md](./implementation-roadmap.md) | **开发顺序**、分阶段交付、MVP 验收门（以 Core 为轴心） |
+| [plugin-development.md](./plugin-development.md) | Obsidian 插件开发进度、架构与功能说明 |
 
 ## 设计原则（摘要）
 

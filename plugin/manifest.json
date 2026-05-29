@@ -1,0 +1,10 @@
+{
+  "id": "sideloom",
+  "name": "Sideloom",
+  "version": "1.0.0",
+  "minAppVersion": "1.5.0",
+  "description": "Multi-device collaborative dashboard — idle phones as auxiliary displays.",
+  "author": "Baisu",
+  "authorUrl": "",
+  "isDesktopOnly": false
+}

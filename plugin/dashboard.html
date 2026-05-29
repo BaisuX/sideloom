@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sideloom — Obsidian Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-root: #0f0f14;
+    --bg-card: #1a1a24;
+    --bg-card-hover: #1e1e2a;
+    --bg-input: #14141c;
+    --border: #252532;
+    --border-hover: #6c8cff40;
+    --text-primary: #e4e4ec;
+    --text-secondary: #8888a0;
+    --text-muted: #5a5a6e;
+    --accent: #6c8cff;
+    --accent-dim: #6c8cff30;
+    --accent-glow: #6c8cff15;
+    --success: #4ade80;
+    --success-dim: #4ade8025;
+    --warning: #f59e0b;
+    --warning-dim: #f59e0b25;
+    --danger: #ef4444;
+    --danger-dim: #ef444425;
+    --radius-sm: 8px;
+    --radius-md: 14px;
+    --radius-lg: 20px;
+    --shadow-card: 0 1px 0 0 var(--border), 0 4px 24px rgba(0,0,0,.3);
+    --shadow-card-hover: 0 1px 0 0 var(--border-hover), 0 8px 40px rgba(108,140,255,.08);
+    --transition: 0.25s cubic-bezier(.4,0,.2,1);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans SC', 'Space Grotesk', system-ui, sans-serif;
+    background: var(--bg-root);
+    color: var(--text-primary);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 48px 32px 64px;
+  }
+
+  /* ---- Time Card ---- */
+  .time-card {
+    text-align: center;
+  }
+
+  .clock {
+    font-family: 'DM Mono', monospace;
+    font-size: 52px;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .clock .seconds {
+    font-size: 28px;
+    color: var(--text-muted);
+    margin-left: 2px;
+  }
+
+  .date-display {
+    font-size: 14px;
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+  }
+
+  /* ---- Grid ---- */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+  }
+
+  .grid > .card.col-span-2 { grid-column: span 2; }
+  .grid > .card.col-span-3 { grid-column: span 3; }
+
+  /* ---- Card ---- */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 22px 24px;
+    transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition), background var(--transition);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(600px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), var(--accent-glow), transparent 40%);
+    opacity: 0;
+    transition: opacity 0.4s;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .card:hover::after { opacity: 1; }
+  .card:hover {
+    transform: translateY(-2px);
+    background: var(--bg-card-hover);
+    border-color: var(--border-hover);
+    box-shadow: var(--shadow-card-hover);
+  }
+
+  .card > * { position: relative; z-index: 1; }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+
+  .card-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+  }
+
+  .card-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    background: var(--bg-input);
+    padding: 3px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.02em;
+  }
+
+  /* ---- Quick Actions ---- */
+  .quick-actions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  .action-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 16px 12px;
+    background: var(--bg-input);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all var(--transition);
+    font-family: inherit;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+
+  .action-btn:hover {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: var(--accent);
+    transform: translateY(-1px);
+  }
+
+  .action-btn .icon {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    font-size: 18px;
+    transition: all var(--transition);
+  }
+
+  .action-btn:hover .icon {
+    background: var(--accent-glow);
+    transform: scale(1.08);
+  }
+
+  .action-btn .icon.daily { color: var(--accent); }
+  .action-btn .icon.task { color: var(--warning); }
+  .action-btn .icon.idea { color: var(--success); }
+
+  /* ---- Task List ---- */
+  .task-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .task-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-input);
+    transition: background var(--transition);
+    cursor: pointer;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .task-item:hover { background: #1e1e2c; }
+
+  .task-checkbox {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    flex-shrink: 0;
+    margin-top: 1px;
+    cursor: pointer;
+    transition: all var(--transition);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: transparent;
+  }
+
+  .task-item.done .task-checkbox {
+    background: var(--success);
+    border-color: var(--success);
+    color: var(--bg-root);
+  }
+
+  .task-item.done .task-label {
+    text-decoration: line-through;
+    color: var(--text-muted);
+  }
+
+  .task-label { transition: color var(--transition); flex: 1; }
+
+  .task-priority {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    flex-shrink: 0;
+  }
+
+  .task-priority.high   { background: var(--danger-dim); color: var(--danger); }
+  .task-priority.medium { background: var(--warning-dim); color: var(--warning); }
+  .task-priority.low    { background: var(--success-dim); color: var(--success); }
+
+  /* ---- Progress Card ---- */
+  .progress-section { margin-bottom: 16px; }
+  .progress-section:last-child { margin-bottom: 0; }
+
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    margin-bottom: 8px;
+    color: var(--text-secondary);
+  }
+
+  .progress-label strong { color: var(--text-primary); font-weight: 500; }
+
+  .progress-bar {
+    height: 6px;
+    background: var(--bg-input);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .progress-bar .fill {
+    height: 100%;
+    border-radius: inherit;
+    transition: width 1s cubic-bezier(.4,0,.2,1);
+  }
+
+  .fill.accent  { background: var(--accent); }
+  .fill.success { background: var(--success); }
+  .fill.warning { background: var(--warning); }
+
+  /* ---- Stats Grid ---- */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  .stat-card {
+    background: var(--bg-input);
+    border-radius: var(--radius-sm);
+    padding: 16px 14px;
+    text-align: center;
+    transition: background var(--transition);
+  }
+
+  .stat-card:hover { background: #1e1e2c; }
+
+  .stat-value {
+    font-family: 'DM Mono', monospace;
+    font-size: 28px;
+    font-weight: 500;
+    color: var(--text-primary);
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+
+  .stat-value.accent  { color: var(--accent); }
+  .stat-value.success { color: var(--success); }
+  .stat-value.warning { color: var(--warning); }
+
+  .stat-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  /* ---- Recent Notes ---- */
+  .note-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .note-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 12px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background var(--transition);
+    font-size: 13px;
+  }
+
+  .note-item:hover { background: var(--bg-input); }
+
+  .note-item .note-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    flex-shrink: 0;
+    margin-right: 10px;
+  }
+
+  .note-icon.doc  { background: #6c8cff20; color: var(--accent); }
+  .note-icon.code { background: #4ade8020; color: var(--success); }
+  .note-icon.img  { background: #f59e0b20; color: var(--warning); }
+  .note-icon.misc { background: #ef444420; color: var(--danger); }
+
+  .note-info { flex: 1; min-width: 0; }
+  .note-name { font-weight: 500; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .note-folder { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  .note-time {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+    margin-left: 12px;
+  }
+
+  /* ---- Week Tasks ---- */
+  .week-tasks {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .week-task {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-input);
+    font-size: 13px;
+    transition: background var(--transition);
+  }
+
+  .week-task:hover { background: #1e1e2c; }
+
+  .week-task .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .dot.accent  { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .dot.warning { background: var(--warning); box-shadow: 0 0 8px var(--warning); }
+  .dot.success { background: var(--success); box-shadow: 0 0 8px var(--success); }
+
+  .week-task .due {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  .completion-rate {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  .completion-ring {
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+  }
+
+  .completion-ring circle {
+    fill: none;
+    stroke-width: 4;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s cubic-bezier(.4,0,.2,1);
+  }
+
+  .completion-ring .bg-ring { stroke: var(--bg-input); }
+  .completion-ring .fg-ring { stroke: var(--success); }
+
+  .completion-text { font-size: 12px; color: var(--text-secondary); }
+  .completion-text strong { color: var(--success); font-family: 'DM Mono', monospace; font-size: 16px; }
+
+  /* ---- Terminal Card ---- */
+  .terminal-body {
+    background: #0d0d14;
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--text-secondary);
+    max-height: 180px;
+    overflow-y: auto;
+  }
+
+  .terminal-body .line { display: flex; gap: 8px; }
+
+  .terminal-body .prompt { color: var(--accent); flex-shrink: 0; }
+
+  .terminal-body .cmd { color: var(--success); }
+
+  .terminal-body .output { color: var(--text-muted); }
+
+  .terminal-body .cursor::after {
+    content: '▊';
+    color: var(--accent);
+    animation: blink 1s step-end infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+
+  /* ---- Animations ---- */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .card {
+    animation: fadeUp 0.5s ease both;
+  }
+
+  .card:nth-child(1) { animation-delay: 0.05s; }
+  .card:nth-child(2) { animation-delay: 0.10s; }
+  .card:nth-child(3) { animation-delay: 0.15s; }
+  .card:nth-child(4) { animation-delay: 0.20s; }
+  .card:nth-child(5) { animation-delay: 0.25s; }
+  .card:nth-child(6) { animation-delay: 0.30s; }
+
+  /* ---- Responsive ---- */
+  @media (max-width: 800px) {
+    .grid { grid-template-columns: repeat(2, 1fr); }
+    .grid > .card.col-span-2 { grid-column: span 2; }
+  }
+
+  @media (max-width: 540px) {
+    .grid { grid-template-columns: 1fr; }
+    .grid > .card.col-span-2,
+    .grid > .card.col-span-3 { grid-column: span 1; }
+    .container { padding: 28px 16px 48px; }
+    .clock { font-size: 36px; }
+    .clock .seconds { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Card Grid -->
+  <div class="grid">
+
+    <!-- 0. Time & Date -->
+    <div class="card">
+      <div class="time-card">
+        <div class="clock" id="clock">12:00<span class="seconds">:00</span></div>
+        <p class="date-display" id="dateDisplay">2026年5月28日 星期四</p>
+      </div>
+    </div>
+
+    <!-- 1. Today's Tasks (rows 1-2, col 2) -->
+    <div class="card" style="grid-row:span 2">
+      <div class="card-header">
+        <span class="card-title">今日待办</span>
+        <span class="card-badge">3/6</span>
+      </div>
+      <ul class="task-list">
+        <li class="task-item" onclick="this.classList.toggle('done')">
+          <span class="task-checkbox">✓</span>
+          <span class="task-label">完成 Sideloom 插件原型设计</span>
+          <span class="task-priority high">高</span>
+        </li>
+        <li class="task-item done">
+          <span class="task-checkbox">✓</span>
+          <span class="task-label">Review 技术方案文档</span>
+          <span class="task-priority high">高</span>
+        </li>
+        <li class="task-item" onclick="this.classList.toggle('done')">
+          <span class="task-checkbox">✓</span>
+          <span class="task-label">同步本周任务到手机端</span>
+          <span class="task-priority medium">中</span>
+        </li>
+        <li class="task-item" onclick="this.classList.toggle('done')">
+          <span class="task-checkbox">✓</span>
+          <span class="task-label">整理灵感笔记分类标签</span>
+          <span class="task-priority low">低</span>
+        </li>
+      </ul>
+    </div>
+
+    <!-- 2. This Week Tasks (rows 1-2, col 3) -->
+    <div class="card" style="grid-row:span 2">
+      <div class="card-header">
+        <span class="card-title">本周任务</span>
+        <span class="card-badge">Mon-Sun</span>
+      </div>
+      <div class="week-tasks">
+        <div class="week-task">
+          <span class="dot accent"></span>
+          <span>Obsidian 插件 UI 开发</span>
+          <span class="due">周五</span>
+        </div>
+        <div class="week-task">
+          <span class="dot warning"></span>
+          <span>后端 API 联调测试</span>
+          <span class="due">周六</span>
+        </div>
+        <div class="week-task">
+          <span class="dot success"></span>
+          <span>文档更新 & 发布</span>
+          <span class="due">周日</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Quick Actions (row 2, col 1) -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">快捷入口</span>
+        <span class="card-badge">Quick</span>
+      </div>
+      <div class="quick-actions">
+        <button class="action-btn" title="创建每日笔记">
+          <span class="icon daily">📝</span>
+          每日笔记
+        </button>
+        <button class="action-btn" title="添加新任务">
+          <span class="icon task">✅</span>
+          新任务
+        </button>
+        <button class="action-btn" title="记录灵感">
+          <span class="icon idea">💡</span>
+          灵感
+        </button>
+      </div>
+    </div>
+
+    <!-- 4. Terminal (row 3, all cols) -->
+    <div class="card col-span-3">
+      <div class="card-header">
+        <span class="card-title">终端</span>
+        <span class="card-badge">sideloom ~</span>
+      </div>
+      <div class="terminal-body">
+        <div class="line"><span class="prompt">~ $</span><span class="cmd">git status</span></div>
+        <div class="line"><span class="output">On branch main</span></div>
+        <div class="line"><span class="output">nothing to commit, working tree clean</span></div>
+        <div class="line" style="margin-top:6px"><span class="prompt">~ $</span><span class="cmd">npm run build</span></div>
+        <div class="line"><span class="output">&gt; sideloom@1.0.0 build</span></div>
+        <div class="line"><span class="output">&gt; tsc && vite build</span></div>
+        <div class="line"><span class="output">✓ built in 2.3s</span></div>
+        <div class="line" style="margin-top:6px"><span class="prompt">~ $</span><span class="cmd cursor"></span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function() {
+  const weekdays = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+
+  function updateTime() {
+    const now = new Date();
+    const h = String(now.getHours()).padStart(2,'0');
+    const m = String(now.getMinutes()).padStart(2,'0');
+    const s = String(now.getSeconds()).padStart(2,'0');
+
+    document.getElementById('clock').innerHTML = `${h}:${m}<span class="seconds">:${s}</span>`;
+
+    const dateStr = `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日 ${weekdays[now.getDay()]}`;
+    document.getElementById('dateDisplay').textContent = dateStr;
+  }
+
+  updateTime();
+  setInterval(updateTime, 1000);
+
+  // Mouse position tracking for card glow effect
+  document.querySelectorAll('.card').forEach(card => {
+    card.addEventListener('mousemove', function(e) {
+      const rect = this.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * 100;
+      const y = ((e.clientY - rect.top) / rect.height) * 100;
+      this.style.setProperty('--mouse-x', x + '%');
+      this.style.setProperty('--mouse-y', y + '%');
+    });
+  });
+
+  // Action button click feedback
+  document.querySelectorAll('.action-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      this.style.transform = 'scale(0.95)';
+      setTimeout(() => { this.style.transform = ''; }, 150);
+    });
+  });
+})();
+</script>
+</body>
+</html>
