@@ -51,7 +51,7 @@ export class DashboardView extends ItemView {
   }
 
   getIcon(): string {
-    return "layout-dashboard";
+    return "columns";
   }
 
   async onOpen() {

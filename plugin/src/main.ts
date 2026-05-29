@@ -8,7 +8,7 @@ export default class SideloomPlugin extends Plugin {
       (leaf) => new DashboardView(leaf, this)
     );
 
-    this.addRibbonIcon("layout-dashboard", "打开 Sideloom", () => {
+    this.addRibbonIcon("columns", "打开 Sideloom", () => {
       this.activateView();
     });
 
@@ -41,3 +41,5 @@ export default class SideloomPlugin extends Plugin {
 
   onunload() {}
 }
+
+module.exports = SideloomPlugin;
