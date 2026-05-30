@@ -733,7 +733,7 @@ export class DashboardView extends ItemView {
       del.addEventListener("click", (e) => {
         e.stopPropagation();
         const id = (del as HTMLElement).dataset.delete;
-        if (id) this.deleteTask(id);
+        if (id) new ConfirmDeleteModal(this.app, () => this.deleteTask(id)).open();
       });
     });
   }
@@ -807,6 +807,38 @@ class NewListModal extends Modal {
             this.close();
           })
       );
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
+class ConfirmDeleteModal extends Modal {
+  private onConfirm: () => void;
+
+  constructor(app: any, onConfirm: () => void) {
+    super(app);
+    this.onConfirm = onConfirm;
+  }
+
+  onOpen() {
+    const { contentEl } = this;
+    contentEl.addClass("sl-confirm-modal");
+    contentEl.createEl("h3", { text: "Sideloom" });
+    contentEl.createEl("p", { text: "确定要删除此待办事项吗？" });
+    contentEl.createEl("p", { text: "此操作不可撤销", cls: "sl-confirm-hint" });
+
+    const btnRow = contentEl.createDiv({ cls: "sl-confirm-btns" });
+    
+    const cancelBtn = btnRow.createEl("button", { text: "取消", cls: "sl-confirm-cancel" });
+    cancelBtn.addEventListener("click", () => this.close());
+
+    const confirmBtn = btnRow.createEl("button", { text: "确认删除", cls: "sl-confirm-delete" });
+    confirmBtn.addEventListener("click", () => {
+      this.onConfirm();
+      this.close();
+    });
   }
 
   onClose() {
