@@ -357,7 +357,7 @@ export function DashboardPage() {
               <span className="card-badge red">FOCUS</span>
             </div>
             <div className="pomo-body">
-              <svg width="54" height="54" viewBox="0 0 72 72" className="pomo-svg">
+              <svg width="54" height="54" viewBox="0 0 72 72" className="pomo-svg" role="img" aria-label={`番茄钟 ${formatPomo(pomoSeconds)}`}>
                 <circle cx="36" cy="36" r="27" fill="none" stroke="#e2e4e9" strokeWidth="5" />
                 <circle cx="36" cy="36" r="27" fill="none" stroke="#ef4444" strokeWidth="5"
                   strokeDasharray="169.6"
@@ -369,7 +369,7 @@ export function DashboardPage() {
             <div className="pomo-actions">
               <button className="btn" onClick={pomoPause}>暂停</button>
               <button className="btn accent" onClick={pomoStart}>{pomoRunning ? "运行中" : "开始"}</button>
-              <button className="btn" onClick={pomoReset} style={{ fontSize: 9 }}>重置</button>
+              <button className="btn" onClick={pomoReset} aria-label="重置番茄钟">重置</button>
             </div>
           </div>
         </div>
@@ -462,7 +462,7 @@ export function DashboardPage() {
         </div>
       )}
 
-      {toast && <div className={`toast ${toast.error ? "error" : ""}`} aria-live="polite">{toast.msg}</div>}
+      {toast && <output className={`toast ${toast.error ? "error" : ""}`} aria-live="polite">{toast.msg}</output>}
 
       {/* Settings Menu */}
       {showSettings && (
@@ -501,8 +501,8 @@ export function DashboardPage() {
 
 function TaskRow({ task }: { task: TaskItem }) {
   return (
-    <div className={`task-item ${task.done ? "done" : ""}`}>
-      <div className="task-check">{task.done ? "✓" : ""}</div>
+    <div className={`task-item ${task.done ? "done" : ""}`} role="button" tabIndex={0} aria-label={`${task.done ? "已完成：" : ""}${task.label}`}>
+      <div className="task-check" aria-hidden="true">{task.done ? "✓" : ""}</div>
       <div className="task-body">
         <span className="task-label">{task.label}</span>
         <div className="task-meta">

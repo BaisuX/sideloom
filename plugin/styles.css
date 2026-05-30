@@ -57,6 +57,8 @@
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .sideloom-dashboard .sl-card-title {
@@ -190,7 +192,7 @@
   font-family: inherit;
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
   white-space: nowrap;
 }
 
@@ -222,7 +224,7 @@
   font-family: inherit;
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: color 0.2s, border-color 0.2s;
   white-space: nowrap;
 }
 
@@ -255,7 +257,7 @@
   color: var(--text-muted);
   cursor: pointer;
   line-height: 1;
-  transition: all 0.2s;
+  transition: color 0.2s, border-color 0.2s;
 }
 
 .sideloom-dashboard .sl-new-list-btn:hover {
@@ -306,7 +308,7 @@
   flex-shrink: 0;
   margin-top: 1px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -502,7 +504,7 @@
   border: 1px solid transparent;
   border-radius: var(--radius-s);
   cursor: pointer;
-  transition: all 0.25s;
+  transition: background 0.25s, border-color 0.25s, color 0.25s, transform 0.25s;
   font-family: inherit;
   color: var(--text-muted);
   font-size: 13px;
@@ -526,7 +528,7 @@
   justify-content: center;
   border-radius: 8px;
   font-size: 18px;
-  transition: all 0.25s;
+  transition: background 0.25s, transform 0.25s;
   flex-shrink: 0;
 }
 
@@ -581,7 +583,7 @@
   font-size: 12px;
   font-family: inherit;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background 0.2s, color 0.2s;
   white-space: nowrap;
 }
 .sideloom-dashboard .sl-push-btn:hover {
@@ -616,6 +618,13 @@
 .sideloom-dashboard .sl-card:nth-child(3) { animation-delay: 0.09s; }
 .sideloom-dashboard .sl-card:nth-child(4) { animation-delay: 0.12s; }
 .sideloom-dashboard .sl-card:nth-child(5) { animation-delay: 0.15s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sideloom-dashboard .sl-card { animation: none; }
+  .sideloom-dashboard .sl-action-btn { transition: none; }
+  .sideloom-dashboard .sl-icon { transition: none; }
+  .sideloom-dashboard .sl-card::after { transition: none; }
+}
 
 /* ---- Responsive ---- */
 @media (max-width: 320px) {
@@ -700,7 +709,7 @@
   font-family: inherit;
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: color 0.2s, border-color 0.2s;
   white-space: nowrap;
 }
 .sideloom-dashboard .sl-device-btn:hover {
@@ -799,7 +808,7 @@
   color: var(--text-faint);
   cursor: pointer;
   flex-shrink: 0;
-  transition: all 0.2s;
+  transition: color 0.2s, border-color 0.2s;
 }
 .sl-device-remove:hover {
   color: var(--color-red);

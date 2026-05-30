@@ -3,11 +3,15 @@
   background: var(--bg); overflow: hidden; transition: transform 0.5s;
   position: relative;
 }
+@media (prefers-reduced-motion: reduce) {
+  .dashboard { transition: none; }
+}
 
 /* ---- Status Bar ---- */
 .status-bar {
   padding: 8px 18px 6px; display: flex; justify-content: space-between;
   align-items: center; font-size: 12px; flex-shrink: 0;
+  padding-top: max(8px, env(safe-area-inset-top));
 }
 .status-left { display: flex; align-items: center; gap: 5px; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
@@ -89,12 +93,13 @@
 .dock-row {
   display: flex; justify-content: center; gap: 10px;
   padding: 6px 18px 8px; flex-shrink: 0;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
 }
 .dock-btn {
   width: 34px; height: 34px; border-radius: 8px;
   display: flex; align-items: center; justify-content: center;
   background: var(--bg-primary); border: 1px solid var(--border);
-  cursor: pointer; transition: background 0.15s; padding: 0;
+  cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s; padding: 0;
   color: var(--text-muted);
 }
 .dock-btn svg { width: 16px; height: 16px; }
@@ -113,6 +118,9 @@
   0%, 100% { box-shadow: 0 0 0 0 rgba(108,108,240,0.3); }
   50% { box-shadow: 0 0 0 6px rgba(108,108,240,0); }
 }
+@media (prefers-reduced-motion: reduce) {
+  .dock-btn.install-btn { animation: none; }
+}
 
 /* ---- Reconnecting ---- */
 .status-dot.reconnecting {
@@ -122,6 +130,9 @@
 @keyframes pulse-dot {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.3; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-dot.reconnecting { animation: none; }
 }
 
 /* ---- Stale Overlay ---- */
@@ -137,6 +148,9 @@
   font-size: 13px; font-weight: 500;
 }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .stale-overlay { animation: none; }
+}
 
 /* ---- Mobile Tab Bar ---- */
 .mobile-tab-bar {

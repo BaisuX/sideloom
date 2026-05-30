@@ -393,19 +393,19 @@ export class DashboardView extends ItemView {
           </div>
           <div class="sl-quick-actions">
             <button class="sl-action-btn" data-action="daily-note">
-              <span class="sl-icon daily">📝</span>
+              <span class="sl-icon daily" aria-hidden="true">📝</span>
               每日笔记
             </button>
             <button class="sl-action-btn" data-action="new-file">
-              <span class="sl-icon task">📄</span>
+              <span class="sl-icon task" aria-hidden="true">📄</span>
               新笔记
             </button>
             <button class="sl-action-btn" data-action="capture-idea">
-              <span class="sl-icon idea">💡</span>
+              <span class="sl-icon idea" aria-hidden="true">💡</span>
               灵感
             </button>
             <button class="sl-action-btn" data-action="push-note">
-              <span class="sl-icon push-note">📤</span>
+              <span class="sl-icon push-note" aria-hidden="true">📤</span>
               推送笔记
             </button>
           </div>
@@ -424,7 +424,7 @@ export class DashboardView extends ItemView {
           </div>
 
           <div class="sl-add-task">
-            <input type="text" id="sl-task-input" placeholder="输入待办事项..." maxlength="120" />
+            <input type="text" id="sl-task-input" placeholder="输入待办事项…" maxlength="120" />
             <select id="sl-task-priority-select">
               <option value="medium">中</option>
               <option value="high">高</option>
@@ -559,8 +559,10 @@ export class DashboardView extends ItemView {
     item.innerHTML = html;
 
     const input = item.querySelector(".sl-edit-input") as HTMLInputElement;
-    input.focus();
-    input.select();
+    if (input && window.matchMedia("(min-width: 769px)").matches) {
+      input.focus();
+      input.select();
+    }
 
     item.querySelector(".sl-edit-save")?.addEventListener("click", () => this.saveEditTask(id));
     item.querySelector(".sl-edit-cancel")?.addEventListener("click", () => this.refreshTaskList());
@@ -967,7 +969,9 @@ class NewListModal extends Modal {
             this.close();
           }
         });
-        setTimeout(() => text.inputEl.focus(), 10);
+        if (window.matchMedia("(min-width: 769px)").matches) {
+          setTimeout(() => text.inputEl.focus(), 10);
+        }
       });
 
     new Setting(contentEl)
