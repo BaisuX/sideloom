@@ -16,7 +16,7 @@ export function DashboardPage() {
   const isDemo = searchParams.get("demo") === "1";
   const wsUrl = searchParams.get("ws") || (getStore().wsUrl as string) || null;
 
-  const { connected, onMessage } = useWebSocket(isDemo ? null : wsUrl);
+  const { connected, onMessage, retryIn, isStale } = useWebSocket(isDemo ? null : wsUrl);
 
   const [clockTime, setClockTime] = useState("--:--");
   const [dateSolar, setDateSolar] = useState("");
@@ -219,9 +219,9 @@ export function DashboardPage() {
       {/* Status Bar */}
       <div className="status-bar">
         <div className="status-left">
-          <span className={`status-dot ${connected || isDemo ? "on" : "off"}`} />
+          <span className={`status-dot ${connected || isDemo ? "on" : retryIn !== null ? "reconnecting" : "off"}`} />
           <span className="status-text">
-            {isDemo ? "演示模式" : connected ? "已连接" : "未连接"}
+            {isDemo ? "演示模式" : connected ? "已连接" : retryIn !== null ? `重连中 (${retryIn}s)` : "未连接 · 数据可能过期"}
           </span>
         </div>
         <span className="status-time">{clockTime}</span>
@@ -357,6 +357,12 @@ export function DashboardPage() {
       </div>
 
       {/* Toast */}
+      {isStale && !isDemo && (
+        <div className="stale-overlay">
+          <div className="stale-overlay-text">数据可能不是最新 · 正在重连...</div>
+        </div>
+      )}
+
       {toast && <div className={`toast ${toast.error ? "error" : ""}`} aria-live="polite">{toast.msg}</div>}
 
       {/* Settings Menu */}

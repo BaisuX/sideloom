@@ -83,3 +83,27 @@
   border-color: var(--accent);
   color: var(--accent);
 }
+
+/* ---- Reconnecting ---- */
+.status-dot.reconnecting {
+  background: var(--orange);
+  animation: pulse-dot 1s ease-in-out infinite;
+}
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+/* ---- Stale Overlay ---- */
+.stale-overlay {
+  position: absolute; inset: 0; z-index: 50;
+  background: rgba(0,0,0,0.3);
+  display: flex; align-items: center; justify-content: center;
+  animation: fadeIn 0.4s ease;
+}
+.stale-overlay-text {
+  background: var(--bg-primary); color: var(--text-normal);
+  padding: 10px 24px; border-radius: var(--radius-m);
+  font-size: 13px; font-weight: 500;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
