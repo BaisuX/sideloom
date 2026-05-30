@@ -1,6 +1,6 @@
 # Sideloom 实现路线图
 
-> 3 步走，已全部完成。
+> 3 步走已全部完成。后续为高优先级改进 + 中优先级功能。
 
 ## 第 1 步：Core 消息中转服务 ✅
 
@@ -16,6 +16,13 @@
 | 6 | 类型定义 | `src/types.ts` | ✅ |
 | 7 | 配置加载 | `src/config.ts` | ✅ |
 | 8 | theme:update 转发 | `src/ws-hub.ts` — 转发主题消息到 display | ✅ |
+
+### Core 高优先级改进 ✅
+
+| # | 项 | 说明 | 状态 |
+|---|-----|------|------|
+| C1 | 静默异常日志 | 所有空 catch 块添加 console.error | ✅ |
+| C2 | 配对码防爆破 | IP 级频率限制（5次/分）+ 30分钟自动刷新 + regenerate API | ✅ |
 
 ---
 
@@ -33,6 +40,14 @@
 | 6 | 断线重连 | `main.ts` — scheduleReconnect 5s | ✅ |
 | 7 | 推送反馈 | `main.ts` — sync:status → Notice | ✅ |
 | 8 | 主题同步 | `main.ts` — MutationObserver → sendThemeUpdate() | ✅ |
+
+### 插件高优先级改进 ✅
+
+| # | 项 | 说明 | 状态 |
+|---|-----|------|------|
+| P1 | 静默异常日志 | main.ts 3处 + view.ts 3处 console.error | ✅ |
+| P2 | 删除确认弹窗 | ConfirmDeleteModal，Obsidian Modal 风格 | ✅ |
+| P3 | 键盘导航 | tabindex/role/aria-label + Enter/Space/Delete/方向键 | ✅ |
 
 ---
 
@@ -61,6 +76,37 @@
 | 17 | 设置菜单 | Dock 栏齿轮图标 → 主题切换（浅色/深色/跟随 Obsidian） | ✅ |
 | 18 | SVG 图标 | 全部图标使用 SVG 替代 emoji | ✅ |
 | 19 | 无障碍 | aria-label、aria-live、语义 HTML、focus-visible、zoom 可用 | ✅ |
+
+### Display 高优先级改进 ✅
+
+| # | 项 | 说明 | 状态 |
+|---|-----|------|------|
+| D1 | 静默异常日志 | useWebSocket.ts + PairingPage.tsx + store.ts | ✅ |
+| D2 | 自动重连 | 指数退避 1s→2s→4s→…→30s，状态栏三态显示 | ✅ |
+| D3 | 过期数据标记 | 断线 >30s 半透明遮罩提示 | ✅ |
+| D4 | 响应式布局 | Tab/堆叠/跟随系统三种模式，768px 断点 | ✅ |
+
+---
+
+## 待实现功能
+
+| 功能 | 优先级 | 说明 |
+|------|--------|------|
+| 推送当前笔记内容到手机看板 | 中 | 插件端缺少推送笔记的触发逻辑，Display 端 UI 已就绪 |
+| 指定目标设备推送（多设备场景） | 低 | 插件 UI 需增加设备选择器 |
+| 拖拽排序待办事项 | 低 | 插件 Dashboard 拖拽重排 |
+
+## 后续改进建议
+
+| 类别 | 建议 | 优先级 |
+|------|------|--------|
+| 笔记推送 | 将当前打开的 Markdown 笔记正文推送到手机 | 高 |
+| 番茄钟通知 | 计时结束播放提示音 + 浏览器通知 | 中 |
+| PWA 支持 | manifest.json + Service Worker，"添加到主屏幕" | 中 |
+| 自动重连（插件） | Display 端已有，插件端可复用同样策略 | 低 |
+| 设备管理面板 | 插件中查看/移除已配对设备 | 低 |
+| 多任务列表订阅 | 同时同步多个任务文件到手机 | 低 |
+| 主题 CSS 变量 | Display 端应用 Obsidian CSS 变量颜色 | 低 |
 
 ---
 
