@@ -91,6 +91,8 @@
 | D4 | 响应式布局 | Tab/堆叠/跟随系统三种模式，768px 断点 | ✅ |
 | D5 | 接收笔记推送 | note:update 消息处理，渲染到"当前笔记" Tab | ✅ |
 | D6 | 番茄钟完成通知 | Notification API + 手机震动（Vibration API） | ✅ |
+| D7 | PWA 支持 | vite-plugin-pwa + manifest + Service Worker + 安装提示按钮 | ✅ |
+| D8 | 主题 CSS 变量 | 接收 theme:update colors，应用 Obsidian CSS 变量到 Display | ✅ |
 
 ---
 
@@ -112,7 +114,6 @@
 | 类别 | 建议 | 优先级 |
 |------|------|--------|
 | 多任务列表订阅 | 同时同步多个任务文件到手机 | 低 |
-| 主题 CSS 变量 | Display 端应用 Obsidian CSS 变量颜色 | 低 |
 | 指定目标设备推送 | 多设备场景下选择推送目标 | 低 |
 | 拖拽排序待办事项 | 插件 Dashboard 拖拽重排 | 低 |
 
@@ -157,6 +158,7 @@
 13. PWA 安装 → vite-plugin-pwa + manifest + Service Worker + 安装按钮 ✅
 14. 插件指数退避重连 → 1s→2s→4s→…→30s ✅
 15. 设备管理面板 → GET /api/clients + DELETE /api/clients/:id + DeviceManagerModal ✅
+16. 主题 CSS 变量 → theme:update colors 应用 Obsidian CSS 变量到 Display ✅
 ```
 
 ## WS 消息类型总览

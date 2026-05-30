@@ -98,8 +98,16 @@ export function DashboardPage() {
   function setTheme(mode: "light" | "dark" | "follow") {
     setThemeMode(mode);
     setStore({ ...getStore(), themeMode: mode });
+    const root = document.documentElement.style;
     if (mode !== "follow") {
-      // 手动模式时清除跟随的 Obsidian 主题
+      root.removeProperty("--bg");
+      root.removeProperty("--bg-primary");
+      root.removeProperty("--bg-secondary");
+      root.removeProperty("--border");
+      root.removeProperty("--text-normal");
+      root.removeProperty("--text-muted");
+      root.removeProperty("--text-faint");
+      root.removeProperty("--accent");
       if (mode === "dark") {
         document.documentElement.setAttribute("data-theme", "dark");
       } else {
@@ -143,11 +151,24 @@ export function DashboardPage() {
       }
 
       if (msg.type === "theme:update" && themeMode === "follow") {
-        const mode = (msg.payload as any).mode as string;
+        const payload = msg.payload as any;
+        const mode = payload.mode as string;
         if (mode === "dark") {
           document.documentElement.setAttribute("data-theme", "dark");
         } else {
           document.documentElement.removeAttribute("data-theme");
+        }
+        if (payload.colors) {
+          const c = payload.colors as Record<string, string>;
+          const root = document.documentElement.style;
+          if (c.bg) root.setProperty("--bg", c.bg);
+          if (c.bg) root.setProperty("--bg-primary", c.bg);
+          if (c.bgSecondary) root.setProperty("--bg-secondary", c.bgSecondary);
+          if (c.border) root.setProperty("--border", c.border);
+          if (c.textNormal) root.setProperty("--text-normal", c.textNormal);
+          if (c.textMuted) root.setProperty("--text-muted", c.textMuted);
+          if (c.textFaint) root.setProperty("--text-faint", c.textFaint);
+          if (c.accent) root.setProperty("--accent", c.accent);
         }
       }
     });
