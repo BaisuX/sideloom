@@ -208,13 +208,19 @@ npm run dev
 # 生产构建（minify）
 npm run build
 
-# 复制到 Obsidian 测试仓库
+# 复制到 Obsidian 测试仓库（源码修改后必须执行）
 cp main.js manifest.json styles.css ../test-vault/.obsidian/plugins/sideloom/
 ```
 
 构建输出：
 - `main.js` — esbuild 打包的插件代码（CJS 格式，`obsidian` 为 external）
 - 源映射（dev 模式 inline，prod 模式关闭）
+
+> **重要**：修改插件源码后，必须重新执行 `npm run build` 并同步产物到 `test-vault/` 中，否则 Obsidian 加载的仍是旧版插件。命令：
+> ```
+> cp main.js manifest.json styles.css ../test-vault/.obsidian/plugins/sideloom/
+> ```
+> 注意 `data.json` 无需覆盖，它存储用户配置。如果 `manifest.json` 未修改也可跳过。
 
 ## 测试仓库
 

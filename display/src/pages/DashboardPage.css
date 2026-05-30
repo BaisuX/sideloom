@@ -128,11 +128,13 @@
 @media (max-width: 768px) {
   .main-grid.layout-tab {
     grid-template-columns: 1fr !important;
-    grid-template-rows: 1fr;
+    grid-template-rows: auto;
+    align-content: start;
+    overflow: hidden auto;
   }
-  .main-grid.layout-tab .col-left { gap: 8px; }
-  .main-grid.layout-tab .clock-card { flex: none; }
-  .main-grid.layout-tab .pomo-card { flex: 1; }
+  .main-grid.layout-tab .col-left { gap: 8px; overflow: hidden auto; }
+  .main-grid.layout-tab .clock-card { flex: none; min-height: auto; }
+  .main-grid.layout-tab .pomo-card { flex: none; min-height: auto; }
   .main-grid.layout-tab .panel-hidden {
     display: none !important;
   }
