@@ -19,7 +19,7 @@
   background: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
-  padding: 16px 18px;
+  padding: 20px 18px;
   position: relative;
   overflow: hidden;
   transition: border-color 0.25s, background 0.25s;
@@ -80,8 +80,20 @@
 }
 
 /* ---- Time Card ---- */
-.sideloom-dashboard .sl-time-card { text-align: center; }
+.sideloom-dashboard .sl-time-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 12px 0;
+}
 
+.sideloom-dashboard .sl-analog-svg {
+  flex-shrink: 0;
+}
+.sideloom-dashboard .sl-time-info {
+  text-align: center;
+}
 .sideloom-dashboard .sl-clock {
   font-family: var(--font-monospace), monospace;
   font-size: 44px;
@@ -103,6 +115,13 @@
   color: var(--text-faint);
   letter-spacing: 0.04em;
   margin: 0;
+}
+
+.sideloom-dashboard .sl-lunar {
+  font-size: 11px;
+  color: var(--text-faint);
+  opacity: 0.7;
+  margin-top: 2px;
 }
 
 /* ---- Add Task ---- */

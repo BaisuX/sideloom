@@ -9,6 +9,28 @@ const TASKS_FILE_PREFIX = "sideloom-tasks";
 const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
 const ARCHIVE_DAYS = 30;
 
+const LUNAR_MONTH_NAMES = ["正", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "腊"];
+const LUNAR_DAY_NAMES = [
+  "初一", "初二", "初三", "初四", "初五", "初六", "初七", "初八", "初九", "初十",
+  "十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八", "十九", "二十",
+  "廿一", "廿二", "廿三", "廿四", "廿五", "廿六", "廿七", "廿八", "廿九", "三十",
+];
+const LUNAR_GAN = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"];
+const LUNAR_ZHI = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
+
+function getLunarInfo(date: Date): string {
+  const y = date.getFullYear();
+  const m = date.getMonth() + 1;
+  const d = date.getDate();
+  const ganIdx = (y - 4) % 10;
+  const zhiIdx = (y - 4) % 12;
+  const gan = LUNAR_GAN[ganIdx >= 0 ? ganIdx : ganIdx + 10];
+  const zhi = LUNAR_ZHI[zhiIdx >= 0 ? zhiIdx : zhiIdx + 12];
+  const lunarMonth = LUNAR_MONTH_NAMES[(m - 1) % 12];
+  const lunarDay = LUNAR_DAY_NAMES[Math.min(d - 1, 29)];
+  return `${lunarMonth}月${lunarDay} ${gan}${zhi}年`;
+}
+
 interface TaskItem {
   id: string;
   label: string;
@@ -377,8 +399,18 @@ export class DashboardView extends ItemView {
       <div class="sl-grid">
         <div class="sl-card">
           <div class="sl-time-card">
-            <div class="sl-clock" id="sl-clock">12:00<span class="sl-clock-seconds">:00</span></div>
-            <p class="sl-date" id="sl-date"></p>
+            <svg class="sl-analog" id="sl-analog" viewBox="0 0 64 64" width="52" height="52">
+              <circle cx="32" cy="32" r="27" fill="none" stroke="var(--background-modifier-border)" stroke-width="3"/>
+              <line id="sl-analog-h" x1="32" y1="32" x2="32" y2="16" stroke="var(--text-normal)" stroke-width="2.2" stroke-linecap="round"/>
+              <line id="sl-analog-m" x1="32" y1="32" x2="32" y2="10" stroke="var(--text-muted)" stroke-width="1.6" stroke-linecap="round"/>
+              <line id="sl-analog-s" x1="32" y1="32" x2="32" y2="8" stroke="var(--color-red)" stroke-width="0.8" stroke-linecap="round"/>
+              <circle cx="32" cy="32" r="2" fill="var(--interactive-accent)"/>
+            </svg>
+            <div class="sl-time-info">
+              <div class="sl-clock" id="sl-clock">12:00<span class="sl-clock-seconds">:00</span></div>
+              <p class="sl-date" id="sl-date"></p>
+              <p class="sl-lunar" id="sl-lunar"></p>
+            </div>
           </div>
         </div>
 
@@ -930,6 +962,34 @@ export class DashboardView extends ItemView {
     if (dateEl) {
       dateEl.textContent = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 ${WEEKDAYS[now.getDay()]}`;
     }
+
+    const lunarEl = this.contentEl.querySelector("#sl-lunar");
+    if (lunarEl) {
+      try {
+        const lunarInfo = getLunarInfo(now);
+        lunarEl.textContent = lunarInfo;
+      } catch {
+        lunarEl.textContent = "";
+      }
+    }
+
+    const hourAngle = ((now.getHours() % 12) + now.getMinutes() / 60) * 30;
+    const minAngle = (now.getMinutes() + now.getSeconds() / 60) * 6;
+    const secAngle = now.getSeconds() * 6;
+
+    this.setAnalogHand("sl-analog-h", hourAngle, 16);
+    this.setAnalogHand("sl-analog-m", minAngle, 22);
+    this.setAnalogHand("sl-analog-s", secAngle, 24);
+  }
+
+  private setAnalogHand(id: string, angle: number, len: number) {
+    const el = this.contentEl.querySelector(`#${id}`) as SVGLineElement;
+    if (!el) return;
+    const rad = ((angle - 90) * Math.PI) / 180;
+    const x = 32 + len * Math.cos(rad);
+    const y = 32 + len * Math.sin(rad);
+    el.setAttribute("x2", String(x));
+    el.setAttribute("y2", String(y));
   }
 
   // ---- Helpers ----
