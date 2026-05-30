@@ -1,10 +1,10 @@
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { getConfig } from "./config";
-import { loadStore, addClient } from "./store";
-import { validatePairingToken } from "./pairing";
+import { loadStore, addClient, saveStore } from "./store";
+import { validatePairingToken, regeneratePairingToken } from "./pairing";
 import { attachWSServer, getOnlineStatus } from "./ws-hub";
-import type { ClientInfo, StoreData } from "./types";
+import type { ClientInfo, StoreData, RateLimitEntry } from "./types";
 
 const config = getConfig();
 const store: StoreData = loadStore();
@@ -39,6 +39,33 @@ function getLocalIPs(): string[] {
   return ips;
 }
 
+const rateLimitMap = new Map<string, RateLimitEntry>();
+const RATE_LIMIT_MAX = 5;
+const RATE_LIMIT_WINDOW = 60000;
+
+function getClientIP(req: any): string {
+  return req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.socket.remoteAddress || "unknown";
+}
+
+function checkRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const entry = rateLimitMap.get(ip);
+  if (!entry || now > entry.resetTime) {
+    rateLimitMap.set(ip, { count: 1, resetTime: now + RATE_LIMIT_WINDOW });
+    return true;
+  }
+  if (entry.count >= RATE_LIMIT_MAX) return false;
+  entry.count++;
+  return true;
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, entry] of rateLimitMap) {
+    if (now > entry.resetTime) rateLimitMap.delete(ip);
+  }
+}, 60000);
+
 const server = createServer(async (req, res) => {
   // CORS preflight
   if (req.method === "OPTIONS") {
@@ -59,6 +86,16 @@ const server = createServer(async (req, res) => {
     return;
   }
 
+  // POST /api/pairing-code/regenerate
+  if (req.method === "POST" && url.pathname === "/api/pairing-code/regenerate") {
+    const newCode = regeneratePairingToken();
+    store.pairingToken = newCode;
+    saveStore(store);
+    console.log(`[Core] 配对码已刷新: ${newCode}`);
+    json(res, 200, { code: newCode });
+    return;
+  }
+
   // GET /api/clients
   if (req.method === "GET" && url.pathname === "/api/clients") {
     const online = getOnlineStatus();
@@ -75,6 +112,12 @@ const server = createServer(async (req, res) => {
 
   // POST /api/clients/pair
   if (req.method === "POST" && url.pathname === "/api/clients/pair") {
+    const ip = getClientIP(req);
+    if (!checkRateLimit(ip)) {
+      res.writeHead(429, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Retry-After": "60" });
+      res.end(JSON.stringify({ error: "Too many attempts, try again later" }));
+      return;
+    }
     const body = await readBody(req);
     let parsed: { pairingToken?: string; name?: string; role?: string };
     try {
@@ -91,6 +134,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (!validatePairingToken(parsed.pairingToken, store.pairingToken)) {
+      console.log(`[Core] 配对失败: IP=${ip}, 输入=${parsed.pairingToken}`);
       json(res, 403, { error: "Invalid pairing token" });
       return;
     }
@@ -123,6 +167,14 @@ const server = createServer(async (req, res) => {
 });
 
 attachWSServer(server, store);
+
+// 30分钟自动刷新配对码
+setInterval(() => {
+  const newCode = regeneratePairingToken();
+  store.pairingToken = newCode;
+  saveStore(store);
+  console.log(`[Core] 配对码已自动刷新: ${newCode}`);
+}, 30 * 60 * 1000);
 
 server.listen(config.port, config.host, () => {
   const ips = getLocalIPs();

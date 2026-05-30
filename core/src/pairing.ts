@@ -1,7 +1,18 @@
 import { randomInt } from "node:crypto";
 
+let currentToken = "";
+
 export function generatePairingToken(): string {
-  return String(randomInt(100000, 999999));
+  currentToken = String(randomInt(100000, 999999));
+  return currentToken;
+}
+
+export function regeneratePairingToken(): string {
+  return generatePairingToken();
+}
+
+export function getCurrentToken(): string {
+  return currentToken;
 }
 
 export function validatePairingToken(input: string, expected: string): boolean {
