@@ -47,7 +47,7 @@ npm run build
 
 ### 4. 配置 manifest.json
 
-`display/dist/manifest.json` 已预配置所需权限，可直接使用，无需修改。
+`display/public/manifest.json` 是 HBuilderX 5+ App 配置源文件，Vite 构建时会自动复制到 `dist/`。已预配置所需权限，可直接使用，无需修改。
 
 如需在 HBuilderX 中查看：右键 `manifest.json` → **"可视化配置"**。
 
@@ -76,17 +76,7 @@ npm run build
 
 ### 资源路径
 
-Vite 默认构建使用绝对路径（`/assets/...`），但 5+ App 在 WebView 中加载本地文件时可能存在路径解析问题。建议在 `vite.config.ts` 中将 `base` 改为 `'./'`（相对路径）：
-
-```ts
-export default defineConfig({
-  base: './',   // 添加此行
-  plugins: [...],
-  // ...
-});
-```
-
-重新 `npm run build` 后，`dist/index.html` 中的引用会变为 `./assets/...`，确保 APK 中资源正确加载。
+`vite.config.ts` 已配置 `base: './'`，构建后 `dist/index.html` 中资源引用为相对路径（`./assets/...`），确保 APK 中资源正确加载。无需额外修改。
 
 ### PWA Service Worker
 

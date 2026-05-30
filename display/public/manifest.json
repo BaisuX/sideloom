@@ -1,0 +1,90 @@
+{
+    "@platforms": [
+        "android",
+        "iPhone",
+        "iPad"
+    ],
+    "id": "H5605BF51",
+    "name": "Sideloom Display",
+    "version": {
+        "name": "1.0",
+        "code": "100"
+    },
+    "description": "多端协同待办清单展示屏 — 接收 Obsidian 推送的任务与笔记，提供时钟、番茄钟等辅助功能",
+    "icons": {
+        "72": "pwa-192.png"
+    },
+    "launch_path": "index.html",
+    "permissions": {
+        "Barcode": {
+            "description": "扫码识别 Core 配对二维码"
+        },
+        "Camera": {
+            "description": "摄像头扫码配对"
+        },
+        "Console": {
+            "description": "调试日志输出"
+        },
+        "Device": {
+            "description": "读取设备信息，支持屏幕常亮"
+        },
+        "Events": {
+            "description": "应用前后台事件"
+        },
+        "Orientation": {
+            "description": "屏幕方向感应"
+        },
+        "Storage": {
+            "description": "本地存储配对信息和用户设置"
+        },
+        "Runtime": {
+            "description": "运行环境信息"
+        },
+        "Webview": {
+            "description": "Webview 窗口管理"
+        },
+        "XMLHttpRequest": {
+            "description": "HTTP 请求 Core 服务进行配对"
+        }
+    },
+    "plus": {
+        "splashscreen": {
+            "autoclose": true,
+            "waiting": true
+        },
+        "popGesture": "close",
+        "runmode": "normal",
+        "distribute": {
+            "google": {
+                "packagename": "",
+                "keystore": "",
+                "password": "",
+                "aliasname": "",
+                "permissions": [
+                    "<uses-permission android:name=\"android.permission.INTERNET\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_WIFI_STATE\"/>",
+                    "<uses-permission android:name=\"android.permission.CAMERA\"/>",
+                    "<uses-permission android:name=\"android.permission.VIBRATE\"/>",
+                    "<uses-permission android:name=\"android.permission.WAKE_LOCK\"/>",
+                    "<uses-feature android:name=\"android.hardware.camera\" android:required=\"false\"/>"
+                ]
+            },
+            "orientation": [
+                "portrait-primary"
+            ],
+            "icons": {
+                "android": {
+                    "mdpi": "pwa-192.png",
+                    "ldpi": "pwa-192.png",
+                    "hdpi": "pwa-192.png",
+                    "xhdpi": "pwa-512.png",
+                    "xxhdpi": "pwa-512.png"
+                }
+            }
+        }
+    },
+    "screenOrientation": [
+        "portrait-primary"
+    ]
+}
