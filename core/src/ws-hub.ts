@@ -134,6 +134,17 @@ function handleMessage(client: ClientInfo, msg: WSMessage) {
       break;
     }
 
+    case "note:sync": {
+      broadcastToDisplays({
+        type: "note:update",
+        payload: {
+          title: msg.payload.title,
+          content: msg.payload.content,
+        },
+      });
+      break;
+    }
+
     default:
       // unknown message type, ignore
       break;
