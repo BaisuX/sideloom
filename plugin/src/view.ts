@@ -383,12 +383,12 @@ export class DashboardView extends ItemView {
             <button id="sl-add-task-btn">新增</button>
           </div>
 
-          <div class="sl-filter-bar">
-            <button class="sl-filter-btn${this.activeFilter === "all" ? " active" : ""}" data-filter="all">全部 ${counts.all}</button>
-            <button class="sl-filter-btn${this.activeFilter === "undone" ? " active" : ""}" data-filter="undone">未完成 ${counts.undone}</button>
-            <button class="sl-filter-btn${this.activeFilter === "today" ? " active" : ""}" data-filter="today">今天 ${counts.today}</button>
-            <button class="sl-filter-btn${this.activeFilter === "tomorrow" ? " active" : ""}" data-filter="tomorrow">明天 ${counts.tomorrow}</button>
-            <button class="sl-filter-btn${this.activeFilter === "week" ? " active" : ""}" data-filter="week">最近7天 ${counts.week}</button>
+          <div class="sl-filter-bar" role="tablist" aria-label="任务筛选">
+            <button class="sl-filter-btn${this.activeFilter === "all" ? " active" : ""}" data-filter="all" role="tab" aria-selected="${this.activeFilter === "all"}">全部 ${counts.all}</button>
+            <button class="sl-filter-btn${this.activeFilter === "undone" ? " active" : ""}" data-filter="undone" role="tab" aria-selected="${this.activeFilter === "undone"}">未完成 ${counts.undone}</button>
+            <button class="sl-filter-btn${this.activeFilter === "today" ? " active" : ""}" data-filter="today" role="tab" aria-selected="${this.activeFilter === "today"}">今天 ${counts.today}</button>
+            <button class="sl-filter-btn${this.activeFilter === "tomorrow" ? " active" : ""}" data-filter="tomorrow" role="tab" aria-selected="${this.activeFilter === "tomorrow"}">明天 ${counts.tomorrow}</button>
+            <button class="sl-filter-btn${this.activeFilter === "week" ? " active" : ""}" data-filter="week" role="tab" aria-selected="${this.activeFilter === "week"}">最近7天 ${counts.week}</button>
             <span class="sl-filter-sep"></span>
             <button class="sl-sort-btn" id="sl-sort-btn" title="切换排序">排序: ${sortLabel[this.activeSort]} ↕</button>
           </div>
@@ -424,7 +424,7 @@ export class DashboardView extends ItemView {
     return filtered
       .map(
         (t) => `
-        <li class="sl-task-item${t.done ? " done" : ""}" data-id="${t.id}">
+        <li class="sl-task-item${t.done ? " done" : ""}" data-id="${t.id}" tabindex="0" role="listitem" aria-label="${this.escapeHtml(t.label)}">
           <span class="sl-task-checkbox">✓</span>
           <span class="sl-task-label">${this.escapeHtml(t.label)}</span>
           <span class="sl-task-meta">
@@ -543,6 +543,7 @@ export class DashboardView extends ItemView {
     bar.querySelectorAll(".sl-filter-btn").forEach((btn) => {
       const filter = (btn as HTMLElement).dataset.filter as FilterKey;
       btn.textContent = `${this.filterLabel(filter)} ${counts[filter]}`;
+      (btn as HTMLElement).setAttribute("aria-selected", String(filter === this.activeFilter));
     });
   }
 
@@ -710,13 +711,28 @@ export class DashboardView extends ItemView {
 
   private attachTaskListeners() {
     this.contentEl.querySelectorAll(".sl-task-item").forEach((item) => {
-      item.addEventListener("click", (e) => {
+      const el = item as HTMLElement;
+      
+      el.addEventListener("click", (e) => {
         const target = e.target as HTMLElement;
         if (target.closest(".sl-task-delete") || target.closest(".sl-task-edit")) return;
-        const id = (item as HTMLElement).dataset.id;
+        const id = el.dataset.id;
         if (id) {
-          item.classList.toggle("done");
+          el.classList.toggle("done");
           this.toggleTask(id);
+        }
+      });
+
+      el.addEventListener("keydown", (e: KeyboardEvent) => {
+        const id = el.dataset.id;
+        if (!id) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          el.classList.toggle("done");
+          this.toggleTask(id);
+        } else if (e.key === "Delete" || e.key === "Backspace") {
+          e.preventDefault();
+          new ConfirmDeleteModal(this.app, () => this.deleteTask(id)).open();
         }
       });
     });
@@ -735,6 +751,27 @@ export class DashboardView extends ItemView {
         const id = (del as HTMLElement).dataset.delete;
         if (id) new ConfirmDeleteModal(this.app, () => this.deleteTask(id)).open();
       });
+    });
+
+    // Keyboard navigation for filter tabs
+    const filterBar = this.contentEl.querySelector(".sl-filter-bar");
+    filterBar?.addEventListener("keydown", (e: Event) => {
+      const ke = e as KeyboardEvent;
+      const target = e.target as HTMLElement;
+      if (!target.classList.contains("sl-filter-btn")) return;
+      const btns = Array.from(filterBar.querySelectorAll(".sl-filter-btn")) as HTMLElement[];
+      const idx = btns.indexOf(target);
+
+      if (ke.key === "ArrowRight" || ke.key === "ArrowLeft") {
+        e.preventDefault();
+        const next = ke.key === "ArrowRight"
+          ? (idx + 1) % btns.length
+          : (idx - 1 + btns.length) % btns.length;
+        btns[next].focus();
+      } else if (ke.key === "Enter" || ke.key === " ") {
+        e.preventDefault();
+        target.click();
+      }
     });
   }
 
