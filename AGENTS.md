@@ -1,14 +1,7 @@
-# Sideloom Project Rules
+## 构建产物版本管理
 
-## Plugin Build & Deploy
+Display 的构建产物（`display/dist/`）已纳入 Git 版本管理，方便使用 HbuildX 打包时直接拉取。修改 Display 源码后，必须执行以下流程确保 dist 同步：
 
-After any modification to the Obsidian plugin (`plugin/src/`, `plugin/styles.css`, `plugin/manifest.json`), you MUST:
-
-1. Rebuild the plugin: `cd plugin && npm run build`
-2. Copy artifacts to the test vault:
-   ```bash
-   cp plugin/main.js plugin/manifest.json plugin/styles.css test-vault/.obsidian/plugins/sideloom/
-   ```
-3. Verify `test-vault/.obsidian/plugins/sideloom/` has the updated `main.js`, `manifest.json`, and `styles.css`
-
-This is required every time plugin source files are changed, before committing.
+1. `cd display && npm run build`
+2. `git add display/dist/`
+3. 在同一个 commit 中提交 dist 变更
