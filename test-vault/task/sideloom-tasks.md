@@ -4,4 +4,5 @@
 - [x] Review 技术方案文档 | priority:high | due:2026-05-28
 - [ ] 同步本周任务到手机端 | priority:medium | due:2026-06-01
 - [ ] 整理灵感笔记分类标签 | priority:low | due:2026-06-03
-- [x] 吃饭 | priority:high | due:2026-05-29
+- [ ] 好饿~ | priority:high | due:2026-05-30
+- [ ] 123 | priority:high | due:2026-05-30

@@ -8,31 +8,32 @@
         "type": "tabs",
         "children": [
           {
-            "id": "77dcda829b9ce819",
+            "id": "8ded2e39b98bb8d3",
+            "type": "leaf",
+            "pinned": true,
+            "state": {
+              "type": "sideloom-dashboard-view",
+              "state": {},
+              "pinned": true,
+              "icon": "columns",
+              "title": "Sideloom"
+            }
+          },
+          {
+            "id": "aa273de0719fe5c8",
             "type": "leaf",
             "state": {
               "type": "markdown",
               "state": {
-                "file": "daily/daily-template.md",
+                "file": "daily/daily-20260530.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "daily-template"
-            }
-          },
-          {
-            "id": "bb25fdca7be62728",
-            "type": "leaf",
-            "state": {
-              "type": "sideloom-dashboard-view",
-              "state": {},
-              "icon": "columns",
-              "title": "Sideloom"
+              "title": "daily-20260530"
             }
           }
-        ],
-        "currentTab": 1
+        ]
       }
     ],
     "direction": "vertical"
@@ -165,13 +166,13 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "daily/daily-template.md",
+                "file": "daily/daily-20260530.md",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
               },
               "icon": "lucide-list",
-              "title": "daily-template 的大纲"
+              "title": "daily-20260530 的大纲"
             }
           }
         ],
@@ -193,8 +194,10 @@
       "sideloom:打开 Sideloom": false
     }
   },
-  "active": "bb25fdca7be62728",
+  "active": "22cbe16097215996",
   "lastOpenFiles": [
+    "daily/daily-template.md",
+    "daily/daily-20260530.md",
     "task/sideloom-tasks-生活.md",
     "task/sideloom-tasks-学习.md",
     "sideloom-tasks-学习.md",
@@ -203,7 +206,6 @@
     "task/sideloom-tasks-工作.md",
     "idea/idea-template.md",
     "note/note-template.md",
-    "daily/daily-template.md",
     "task",
     "idea",
     "note",
