@@ -33,7 +33,7 @@ export const DEFAULT_SETTINGS: SideloomSettings = {
     fileNameFormat: "idea-{{date}}",
   },
   taskOutputFolder: "",
-  coreUrl: "ws://localhost:3000/ws",
+  coreUrl: "ws://localhost:30001/ws",
   coreToken: "",
 };
 
@@ -149,13 +149,13 @@ export class SideloomSettingTab extends PluginSettingTab {
 
     new Setting(coreSection)
       .setName("Core 地址")
-      .setDesc("Sideloom Core 的 WebSocket 地址，默认 ws://localhost:3000/ws")
+      .setDesc("Sideloom Core 的 WebSocket 地址，默认 ws://localhost:30001/ws")
       .addText((text) =>
         text
-          .setPlaceholder("ws://localhost:3000/ws")
+          .setPlaceholder("ws://localhost:30001/ws")
           .setValue(this.plugin.settings.coreUrl)
           .onChange((value) => {
-            this.plugin.settings.coreUrl = value.trim() || "ws://localhost:3000/ws";
+            this.plugin.settings.coreUrl = value.trim() || "ws://localhost:30001/ws";
             this.plugin.saveSettings();
           })
       );

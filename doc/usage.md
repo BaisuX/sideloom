@@ -35,9 +35,9 @@ npm run dev
 ```
 Sideloom Core v1.0.0
 ─────────────────────
-HTTP  http://0.0.0.0:3000
-WS    ws://0.0.0.0:3000/ws
-       ws://192.168.1.10:3000/ws
+HTTP  http://0.0.0.0:30001
+WS    ws://0.0.0.0:30001/ws
+       ws://192.168.1.10:30001/ws
 配对码  482917
 ```
 
@@ -57,10 +57,10 @@ npm run build
 cp main.js manifest.json styles.css ../test-vault/.obsidian/plugins/sideloom/
 ```
 
-用 Obsidian 打开 `test-vault/` 目录。插件自动连接到 Core（默认 `ws://localhost:3000/ws`）。
+用 Obsidian 打开 `test-vault/` 目录。插件自动连接到 Core（默认 `ws://localhost:30001/ws`）。
 
 **插件设置**（Obsidian → 设置 → Sideloom）：
-- **Core 地址**：默认可不改，如果 Core 在其他电脑需填写 `192.168.x.x:3000/ws`
+- **Core 地址**：默认可不改，如果 Core 在其他电脑需填写 `192.168.x.x:30001/ws`
 - **Core Token**：自动获取，无需手动填写
 - 页面底部显示连接状态，可手动连接/断开
 
@@ -79,7 +79,7 @@ npm install
 npm run dev
 ```
 
-手机浏览器打开 `http://<电脑IP>:5173`，进入配对页：
+手机浏览器打开 `http://<电脑IP>:30002`，进入配对页：
 1. 配对页自动显示 Core 的配对码
 2. 输入配对码 + 设备名称 → 点击"连接 Core"
 3. 成功后自动跳转仪表盘
@@ -156,5 +156,5 @@ core/ws-hub.ts 转发 → plugin 收到 sync:status delivered
 | 插件显示"未连接" | Core 是否启动？是否在相同机器？Core 端口是否正确？ |
 | 手机配对失败 | Core 地址是否正确？手机和电脑是否在同一局域网？配对码是否输入正确？ |
 | 推送后手机没反应 | 手机是否在线（插件仪表盘右侧查看）？手机是否在仪表盘页面？ |
-| Core 启动失败 | 端口 3000 是否被占用？`lsof -i:3000` 检查 |
+| Core 启动失败 | 端口 30001 是否被占用？`lsof -i:30001` 检查 |
 | 清除所有配对 | 删除 `~/.sideloom/clients.json`，Core 重启后重新配对 |

@@ -77,7 +77,7 @@ export default class SideloomPlugin extends Plugin {
       this.disconnectCore();
     }
 
-    const url = this.settings.coreUrl || "ws://localhost:3000/ws";
+    const url = this.settings.coreUrl || "ws://localhost:30001/ws";
 
     if (!this.settings.coreToken) {
       this.registerToCore(url);

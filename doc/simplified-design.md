@@ -133,7 +133,7 @@ interface WSMessage {
 
 现有插件需新增：
 
-1. **设置页**：Core 地址配置（默认 `ws://localhost:3000/ws`）
+1. **设置页**：Core 地址配置（默认 `ws://localhost:30001/ws`）
 2. **WebSocket 连接**：插件启动时连接 Core，断线自动重连
 3. **推送触发**：`saveTasksToFile()` 后自动调用 `ws.send(kanban:sync)`
 4. **状态显示**：仪表盘显示设备在线/离线状态

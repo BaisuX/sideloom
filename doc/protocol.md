@@ -161,7 +161,7 @@ type SideloomEvent = {
 {
   "deviceId": "uuid",
   "token": "bearer_token",
-  "wsUrl": "ws://192.168.1.10:3000/ws"
+  "wsUrl": "ws://192.168.1.10:30001/ws"
 }
 ```
 

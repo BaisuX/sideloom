@@ -22,11 +22,11 @@ export function PairingPage() {
   async function autoDetect() {
     for (const host of ["127.0.0.1", "localhost"]) {
       try {
-        const resp = await fetch(`http://${host}:3000/api/pairing-code`);
+        const resp = await fetch(`http://${host}:30001/api/pairing-code`);
         if (resp.ok) {
           const { code } = await resp.json();
           setPairingCode(code);
-          if (!urlInput) setUrlInput(`${host}:3000`);
+          if (!urlInput) setUrlInput(`${host}:30001`);
           return;
         }
       } catch (e) { console.error("[Display] Pairing: 自动检测 Core 失败", e); }
@@ -52,7 +52,7 @@ export function PairingPage() {
 
     setPairing(true);
     let clean = url.replace(/^https?:\/\//, "").replace(/\/$/, "");
-    if (!clean.includes(":")) clean += ":3000";
+    if (!clean.includes(":")) clean += ":30001";
 
     const httpBase = `http://${clean}`;
     const wsBase = `ws://${clean}/ws`;
@@ -128,7 +128,7 @@ export function PairingPage() {
             type="text"
             value={urlInput}
             onChange={(e) => setUrlInput(e.target.value)}
-            placeholder="192.168.1.x:3000"
+            placeholder="192.168.1.x:30001"
             autoComplete="url"
             spellCheck={false}
           />

@@ -38,7 +38,7 @@ function loadConfig(): Config {
 
 function defaultConfig(): Config {
   return {
-    port: 3000,
+    port: 30001,
     host: "0.0.0.0",
     dataDir: join(process.env.HOME || process.env.USERPROFILE || "/tmp", ".sideloom"),
   };

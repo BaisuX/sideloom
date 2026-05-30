@@ -79,7 +79,7 @@ const onlineStatus = new Map<string, boolean>();    // clientId → 是否在线
 
 ## 5. REST API
 
-Base URL: `http://localhost:3000/api`
+Base URL: `http://localhost:30001/api`
 
 ### 5.1 配对
 
@@ -93,7 +93,7 @@ Base URL: `http://localhost:3000/api`
 {
   "clientId": "cl_xxx",
   "token": "sk_xxx",
-  "wsUrl": "ws://192.168.1.10:3000/ws"
+  "wsUrl": "ws://192.168.1.10:30001/ws"
 }
 ```
 
@@ -127,7 +127,7 @@ Base URL: `http://localhost:3000/api`
 ### 6.1 连接
 
 ```
-ws://localhost:3000/ws?token=sk_xxx
+ws://localhost:30001/ws?token=sk_xxx
 ```
 
 连接后 Core 验证 token，记录在线状态，广播设备上线通知。
@@ -253,14 +253,14 @@ private async pushToCore() {
 }
 ```
 
-插件设置中新增 Core 地址配置项（默认 `ws://localhost:3000/ws`），启动时自动连接。
+插件设置中新增 Core 地址配置项（默认 `ws://localhost:30001/ws`），启动时自动连接。
 
 ## 9. 配置
 
 ```json
 // ~/.sideloom/config.json
 {
-  "port": 3000,
+  "port": 30001,
   "host": "0.0.0.0",
   "dataDir": "~/.sideloom"
 }
@@ -273,7 +273,7 @@ Core 首次启动时自动生成配对码和目录结构。
 ```bash
 cd core && npm run dev
 # Sideloom Core v1.0.0
-# HTTP: http://0.0.0.0:3000
-# WS:   ws://0.0.0.0:3000/ws
+# HTTP: http://0.0.0.0:30001
+# WS:   ws://0.0.0.0:30001/ws
 # 配对码: 482917
 ```
