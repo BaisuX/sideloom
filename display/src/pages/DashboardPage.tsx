@@ -45,9 +45,23 @@ export function DashboardPage() {
     return (getStore().themeMode as "light" | "dark" | "follow") || "follow";
   });
 
-  const [layoutMode, setLayoutMode] = useState<"tab" | "stack">(() => {
-    return (getStore().layoutMode as "tab" | "stack") || "tab";
+  const [layoutMode, setLayoutMode] = useState<"tab" | "stack" | "auto">(() => {
+    return (getStore().layoutMode as "tab" | "stack" | "auto") || "auto";
   });
+
+  const [effectiveLayout, setEffectiveLayout] = useState<"tab" | "stack">("tab");
+
+  useEffect(() => {
+    if (layoutMode !== "auto") {
+      setEffectiveLayout(layoutMode);
+      return;
+    }
+    const mq = window.matchMedia("(orientation: portrait)");
+    const update = () => setEffectiveLayout(mq.matches ? "tab" : "stack");
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, [layoutMode]);
 
   // Apply theme to root
   useEffect(() => {
@@ -72,10 +86,10 @@ export function DashboardPage() {
     }
   }
 
-  function setLayout(mode: "tab" | "stack") {
+  function setLayout(mode: "tab" | "stack" | "auto") {
     setLayoutMode(mode);
     setStore({ ...getStore(), layoutMode: mode });
-    showToast(mode === "tab" ? "布局: Tab 切换" : "布局: 垂直堆叠");
+    showToast(mode === "auto" ? "布局: 跟随系统" : mode === "tab" ? "布局: Tab 切换" : "布局: 垂直堆叠");
   }
 
   // ---- WebSocket message handler ----
@@ -239,7 +253,7 @@ export function DashboardPage() {
       </div>
 
       {/* Content Grid */}
-      <div className={`main-grid layout-${layoutMode}`}>
+      <div className={`main-grid layout-${effectiveLayout}`}>
         {/* Mobile Tab Bar */}
         <div className="mobile-tab-bar">
           <button className={`mobile-tab ${mobilePanel === "clock" ? "active" : ""}`} onClick={() => setMobilePanel("clock")}>⏰ 时间</button>
@@ -248,7 +262,7 @@ export function DashboardPage() {
         </div>
 
         {/* Panel: Clock + Pomodoro */}
-        <div className={`col-left panel-clock ${layoutMode === "tab" && mobilePanel !== "clock" ? "panel-hidden" : ""}`}>
+        <div className={`col-left panel-clock ${effectiveLayout === "tab" && mobilePanel !== "clock" ? "panel-hidden" : ""}`}>
           <div className="card clock-card">
             <div className="clock-inner">
               <div className="clock-digital-wrap">
@@ -289,7 +303,7 @@ export function DashboardPage() {
         </div>
 
         {/* Panel: Notes + Sync Tasks */}
-        <div className={`card kanban-card panel-notes ${layoutMode === "tab" && mobilePanel !== "notes" ? "panel-hidden" : ""}`}>
+        <div className={`card kanban-card panel-notes ${effectiveLayout === "tab" && mobilePanel !== "notes" ? "panel-hidden" : ""}`}>
           <div className="kanban-tabs">
             <button className={`kanban-tab ${activeTab === "notes" ? "active" : ""}`} onClick={() => setActiveTab("notes")}>当前笔记</button>
             <button className={`kanban-tab ${activeTab === "sync-tasks" ? "active" : ""}`} onClick={() => setActiveTab("sync-tasks")}>同步任务</button>
@@ -323,7 +337,7 @@ export function DashboardPage() {
         </div>
 
         {/* Panel: Todos */}
-        <div className={`card todo-card panel-todos ${layoutMode === "tab" && mobilePanel !== "todos" ? "panel-hidden" : ""}`}>
+        <div className={`card todo-card panel-todos ${effectiveLayout === "tab" && mobilePanel !== "todos" ? "panel-hidden" : ""}`}>
           <div className="card-header">
             <span className="card-title">待办清单</span>
             <span className="card-badge">{tasks.length ? `${doneCount}/${tasks.length}` : "0"}</span>
@@ -383,6 +397,10 @@ export function DashboardPage() {
             跟随 Obsidian
           </label>
           <div className="menu-title" style={{ marginTop: 12 }}>布局模式</div>
+          <label>
+            <input type="radio" name="layout" checked={layoutMode === "auto"} onChange={() => setLayout("auto")} />
+            跟随系统
+          </label>
           <label>
             <input type="radio" name="layout" checked={layoutMode === "tab"} onChange={() => setLayout("tab")} />
             Tab 切换

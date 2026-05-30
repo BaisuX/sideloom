@@ -128,8 +128,14 @@
 @media (max-width: 768px) {
   .main-grid.layout-tab {
     grid-template-columns: 1fr !important;
+    grid-template-rows: 1fr;
   }
   .main-grid.layout-tab .col-left { gap: 8px; }
+  .main-grid.layout-tab .clock-card { flex: none; }
+  .main-grid.layout-tab .pomo-card { flex: 1; }
+  .main-grid.layout-tab .panel-hidden {
+    display: none !important;
+  }
   .main-grid.layout-stack {
     grid-template-columns: 1fr !important;
     overflow-y: auto;
