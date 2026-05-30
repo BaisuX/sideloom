@@ -1,0 +1,9 @@
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <rect width="512" height="512" rx="80" fill="#6c6cf0"/>
+  <rect x="180" y="60" width="152" height="220" rx="16" fill="#ffffff" opacity="0.9"/>
+  <circle cx="256" cy="310" r="4" fill="#ffffff" opacity="0.9"/>
+  <rect x="140" y="310" width="232" height="24" rx="4" fill="#ffffff" opacity="0.6"/>
+  <rect x="140" y="350" width="232" height="24" rx="4" fill="#ffffff" opacity="0.6"/>
+  <rect x="140" y="390" width="180" height="24" rx="4" fill="#ffffff" opacity="0.6"/>
+  <text x="256" y="460" font-family="system-ui,sans-serif" font-size="48" font-weight="700" fill="#ffffff" text-anchor="middle">Sideloom</text>
+</svg>
