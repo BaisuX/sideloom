@@ -238,6 +238,7 @@ export class DashboardView extends ItemView {
       if (archiveLines[archiveLines.length - 1] === "") archiveLines.pop();
     } catch (e) {
       console.error("[Sideloom] View: 读取归档文件失败", e);
+      archiveLines = ["# Sideloom 待办清单 (归档)", ""];
     }
 
     for (const t of toArchive) {
