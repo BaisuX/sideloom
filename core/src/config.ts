@@ -25,7 +25,8 @@ function loadConfig(): Config {
     try {
       const raw = readFileSync(configPath, "utf-8");
       return { ...defaultConfig(), ...JSON.parse(raw) };
-    } catch {
+    } catch (e) {
+      console.error("[Core] Config: config.json 文件损坏，使用默认配置", e);
       // corrupted config, use defaults
     }
   }

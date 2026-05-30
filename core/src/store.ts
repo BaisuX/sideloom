@@ -22,7 +22,8 @@ export function loadStore(): StoreData {
   if (existsSync(path)) {
     try {
       return JSON.parse(readFileSync(path, "utf-8"));
-    } catch {
+    } catch (e) {
+      console.error("[Core] Store: clients.json 文件损坏，使用新存储", e);
       // corrupted, return fresh
     }
   }

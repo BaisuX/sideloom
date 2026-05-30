@@ -51,7 +51,8 @@ export function attachWSServer(server: Server, storeRef: StoreData) {
       let msg: WSMessage;
       try {
         msg = JSON.parse(raw.toString());
-      } catch {
+      } catch (e) {
+        console.error("[Core] WS: 消息 JSON 解析失败", e);
         return;
       }
 
@@ -73,8 +74,8 @@ export function attachWSServer(server: Server, storeRef: StoreData) {
       });
     });
 
-    ws.on("error", () => {
-      // handled by close event
+    ws.on("error", (err) => {
+      console.error("[Core] WS: 连接错误", err.message);
     });
   });
 

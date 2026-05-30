@@ -79,7 +79,8 @@ const server = createServer(async (req, res) => {
     let parsed: { pairingToken?: string; name?: string; role?: string };
     try {
       parsed = JSON.parse(body);
-    } catch {
+    } catch (e) {
+      console.error("[Core] HTTP: POST /api/clients/pair JSON 解析失败", e);
       json(res, 400, { error: "Invalid JSON" });
       return;
     }
