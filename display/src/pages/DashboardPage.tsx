@@ -112,6 +112,14 @@ export function DashboardPage() {
         wsSend({ type: "kanban:ack", payload: {} });
       }
 
+      if (msg.type === "note:update") {
+        const { content } = msg.payload as { title?: string; content?: string };
+        if (content) {
+          setNoteBlocks(parseMarkdown(content));
+        }
+        setLastSync(new Date().toLocaleTimeString("zh-CN", { hour12: false }));
+      }
+
       if (msg.type === "theme:update" && themeMode === "follow") {
         const mode = (msg.payload as any).mode as string;
         if (mode === "dark") {
