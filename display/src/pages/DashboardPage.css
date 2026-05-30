@@ -64,6 +64,26 @@
 
 /* ---- Todo ---- */
 .todo-card { overflow: hidden; }
+.todo-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 6px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.todo-tab {
+  padding: 4px 10px;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font-family: inherit;
+  transition: color 0.15s, border-color 0.15s;
+}
+.todo-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
 /* ---- Dock ---- */
 .dock-row {

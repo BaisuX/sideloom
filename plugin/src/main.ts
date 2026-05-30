@@ -142,6 +142,7 @@ export default class SideloomPlugin extends Plugin {
       this.coreConnected = true;
       this.refreshViewStatus();
       this.sendThemeUpdate();
+      this.pushAllTaskFiles();
     };
 
     this.ws.onmessage = (event) => {
@@ -243,6 +244,14 @@ export default class SideloomPlugin extends Plugin {
       type: "note:sync",
       payload: { title, content },
     }));
+  }
+
+  pushAllTaskFiles() {
+    const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_SIDELOOM);
+    for (const leaf of leaves) {
+      const view = leaf.view as DashboardView;
+      view.pushAllFiles();
+    }
   }
 
   sendThemeUpdate() {

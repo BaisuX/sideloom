@@ -28,7 +28,8 @@ export function DashboardPage() {
   const pomoRef = useRef(POMO_TOTAL);
   const pomoRunningRef = useRef(false);
 
-  const [tasks, setTasks] = useState<TaskItem[]>([]);
+  const [tasksMap, setTasksMap] = useState<Map<string, TaskItem[]>>(new Map());
+  const [activeList, setActiveList] = useState<string>("主清单");
   const [syncedTasks, setSyncedTasks] = useState<TaskItem[]>([]);
   const [noteBlocks, setNoteBlocks] = useState<NoteBlock[]>([]);
   const [lastSync, setLastSync] = useState("");
@@ -127,11 +128,16 @@ export function DashboardPage() {
     if (isDemo) return;
     const unsub = onMessage((msg) => {
       if (msg.type === "kanban:update") {
-        const { content } = msg.payload as { name?: string; content?: string };
+        const { content, name } = msg.payload as { name?: string; content?: string };
         const parsed = parseTasks(content || "");
 
         if (parsed.length > 0) {
-          setTasks(parsed);
+          setTasksMap((prev) => {
+            const next = new Map(prev);
+            next.set(name || "主清单", parsed);
+            return next;
+          });
+          setActiveList(name || "主清单");
           setSyncedTasks(parsed);
         } else if (content) {
           setNoteBlocks(parseMarkdown(content));
@@ -178,15 +184,20 @@ export function DashboardPage() {
   // ---- Demo data ----
   useEffect(() => {
     if (!isDemo) return;
-    const demoTasks: TaskItem[] = [
+    const demoMap = new Map<string, TaskItem[]>();
+    demoMap.set("工作", [
       { id: "d1", label: "项目进度汇报", priority: "high", due: "2026-05-31", done: false },
-      { id: "d2", label: "健身锻炼", priority: "medium", due: "2026-06-01", done: false },
-      { id: "d3", label: "给妈妈打电话", priority: "low", due: "2026-05-29", done: true },
-      { id: "d4", label: "产品需求评审", priority: "high", due: "2026-06-02", done: false },
+      { id: "d2", label: "产品需求评审", priority: "high", due: "2026-06-02", done: false },
+    ]);
+    demoMap.set("生活", [
+      { id: "d3", label: "健身锻炼", priority: "medium", due: "2026-06-01", done: false },
+      { id: "d4", label: "给妈妈打电话", priority: "low", due: "2026-05-29", done: true },
+    ]);
+    demoMap.set("学习", [
       { id: "d5", label: "学习设计系统", priority: "medium", due: "2026-06-03", done: false },
-    ];
-    setTasks(demoTasks);
-    setSyncedTasks(demoTasks);
+    ]);
+    setTasksMap(demoMap);
+    setSyncedTasks([...(demoMap.get("工作") || [])]);
     setNoteBlocks(parseMarkdown("## 今日重点\n\n### 上午\n- 完成 Core 的 WebSocket Hub\n- 修复推送时序问题\n\n### 下午\n- 手机端 UI 开发\n- 三端联调测试"));
     setLastSync(new Date().toLocaleTimeString("zh-CN", { hour12: false }));
   }, [isDemo]);
@@ -289,7 +300,8 @@ export function DashboardPage() {
 
   const goPair = () => navigate("/");
 
-  const doneCount = tasks.filter((t) => t.done).length;
+  const activeTasks = tasksMap.get(activeList) || [];
+  const doneCount = activeTasks.filter((t) => t.done).length;
 
   function handPos(angle: number, len: number) {
     const rad = ((angle - 90) * Math.PI) / 180;
@@ -400,13 +412,20 @@ export function DashboardPage() {
         <div className={`card todo-card panel-todos ${effectiveLayout === "tab" && mobilePanel !== "todos" ? "panel-hidden" : ""}`}>
           <div className="card-header">
             <span className="card-title">待办清单</span>
-            <span className="card-badge">{tasks.length ? `${doneCount}/${tasks.length}` : "0"}</span>
+            <span className="card-badge">{activeTasks.length ? `${doneCount}/${activeTasks.length}` : "0"}</span>
           </div>
+          {tasksMap.size > 1 && (
+            <div className="todo-tabs">
+              {Array.from(tasksMap.keys()).map((name) => (
+                <button key={name} className={`todo-tab ${name === activeList ? "active" : ""}`} onClick={() => setActiveList(name)}>{name}</button>
+              ))}
+            </div>
+          )}
           <div className="card-scroll">
-            {tasks.length === 0 ? (
+            {activeTasks.length === 0 ? (
               <div className="task-empty">等待 Obsidian 推送待办清单…</div>
             ) : (
-              tasks.map((t) => <TaskRow key={t.id} task={t} />)
+              activeTasks.map((t) => <TaskRow key={t.id} task={t} />)
             )}
           </div>
         </div>

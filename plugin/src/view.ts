@@ -208,6 +208,29 @@ export class DashboardView extends ItemView {
     this.plugin.sendKanbanSync(this.fileName(this.currentFile), content);
   }
 
+  async pushAllFiles() {
+    if (!this.plugin.ws || this.plugin.ws.readyState !== WebSocket.OPEN) return;
+    const folder = this.plugin.settings.taskOutputFolder;
+    const files = this.app.vault.getFiles()
+      .filter((f) => {
+        if (!f.name.startsWith(TASKS_FILE_PREFIX) || !f.name.endsWith(".md") || f.name.includes("archive")) return false;
+        if (folder) return f.path.startsWith(folder + "/");
+        return !f.path.includes("/");
+      });
+    for (const f of files) {
+      try {
+        const raw = await this.app.vault.adapter.read(f.path);
+        const lines = raw.split("\n");
+        const taskLines = lines.filter((l) => TASK_LINE_RE.test(l));
+        if (taskLines.length > 0) {
+          this.plugin.sendKanbanSync(this.fileName(f.path), taskLines.join("\n"));
+        }
+      } catch (e) {
+        console.error("[Sideloom] View: 推送文件失败", f.path, e);
+      }
+    }
+  }
+
   // ---- Archive ----
 
   private async archiveOldTasks() {
@@ -372,6 +395,7 @@ export class DashboardView extends ItemView {
             <span class="sl-card-title">待办清单</span>
             <div class="sl-card-header-right">
               <button class="sl-push-btn" id="sl-push-btn" title="推送到手机">📲 推送</button>
+              <button class="sl-push-btn sl-push-all-btn" id="sl-push-all-btn" title="推送全部清单">📲 全部</button>
               <select class="sl-file-select" id="sl-file-select">${this.buildFileOptions()}</select>
               <button class="sl-new-list-btn" id="sl-new-list-btn" title="新建清单">+</button>
             </div>
@@ -679,6 +703,19 @@ export class DashboardView extends ItemView {
         btn.classList.add("sl-pushed");
         setTimeout(() => {
           btn.textContent = "📲 推送";
+          btn.classList.remove("sl-pushed");
+        }, 1500);
+      }
+    });
+
+    this.contentEl.querySelector("#sl-push-all-btn")?.addEventListener("click", async () => {
+      await this.pushAllFiles();
+      const btn = this.contentEl.querySelector("#sl-push-all-btn") as HTMLElement;
+      if (btn) {
+        btn.textContent = "✅ 全部已推送";
+        btn.classList.add("sl-pushed");
+        setTimeout(() => {
+          btn.textContent = "📲 全部";
           btn.classList.remove("sl-pushed");
         }, 1500);
       }

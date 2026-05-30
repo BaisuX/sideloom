@@ -568,6 +568,16 @@
   background: var(--color-green);
 }
 
+.sideloom-dashboard .sl-push-all-btn {
+  background: var(--background-primary);
+  color: var(--text-muted);
+  border: 1px solid var(--background-modifier-border);
+}
+.sideloom-dashboard .sl-push-all-btn:hover {
+  color: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+}
+
 /* ---- Animations ---- */
 @keyframes sl-fadeUp {
   from { opacity: 0; transform: translateY(8px); }

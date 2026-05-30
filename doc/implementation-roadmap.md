@@ -52,6 +52,7 @@
 | P4 | 推送笔记到手机 | sendNoteSync + 快捷入口"推送笔记"按钮 + note:sync 消息 | ✅ |
 | P5 | 指数退避重连 | 1s→2s→4s→…→30s，与 Display 端策略一致 | ✅ |
 | P6 | 设备管理面板 | DeviceManagerModal，查看/移除已配对设备 | ✅ |
+| P7 | 多任务列表推送 | pushAllFiles + "推送全部"按钮 + 连接时自动推送所有清单 | ✅ |
 
 ---
 
@@ -93,6 +94,7 @@
 | D6 | 番茄钟完成通知 | Notification API + 手机震动（Vibration API） | ✅ |
 | D7 | PWA 支持 | vite-plugin-pwa + manifest + Service Worker + 安装提示按钮 | ✅ |
 | D8 | 主题 CSS 变量 | 接收 theme:update colors，应用 Obsidian CSS 变量到 Display | ✅ |
+| D9 | 多任务列表订阅 | tasksMap 按 name 区分多个列表，Tab 切换渲染 | ✅ |
 
 ---
 
@@ -103,17 +105,10 @@
 | 指定目标设备推送（多设备场景） | 低 | 插件 UI 需增加设备选择器 |
 | 拖拽排序待办事项 | 低 | 插件 Dashboard 拖拽重排 |
 
-### Display 高优先级改进（续） ✅
-
-| # | 项 | 说明 | 状态 |
-|---|-----|------|------|
-| D7 | PWA 支持 | vite-plugin-pwa + manifest + Service Worker + 安装提示按钮 | ✅ |
-
 ## 后续改进建议
 
 | 类别 | 建议 | 优先级 |
 |------|------|--------|
-| 多任务列表订阅 | 同时同步多个任务文件到手机 | 低 |
 | 指定目标设备推送 | 多设备场景下选择推送目标 | 低 |
 | 拖拽排序待办事项 | 插件 Dashboard 拖拽重排 | 低 |
 
@@ -159,6 +154,7 @@
 14. 插件指数退避重连 → 1s→2s→4s→…→30s ✅
 15. 设备管理面板 → GET /api/clients + DELETE /api/clients/:id + DeviceManagerModal ✅
 16. 主题 CSS 变量 → theme:update colors 应用 Obsidian CSS 变量到 Display ✅
+17. 多任务列表订阅 → pushAllFiles + tasksMap + Todo Tabs ✅
 ```
 
 ## WS 消息类型总览
