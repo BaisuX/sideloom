@@ -55,6 +55,7 @@
 | P7 | 多任务列表推送 | pushAllFiles + "推送全部"按钮 + 连接时自动推送所有清单 | ✅ |
 | P8 | 指定目标设备推送 | 设备选择器下拉框 + targetDisplayId 参数传递 | ✅ |
 | P9 | 拖拽排序待办事项 | HTML5 Drag API + drag handle + reorder 保存 | ✅ |
+| P10 | 推送笔记智能回退 | 无编辑器时弹出 NotePushModal 搜索选择任意 .md 文件推送 | ✅ |
 
 ---
 
@@ -156,6 +157,7 @@
 17. 多任务列表订阅 → pushAllFiles + tasksMap + Todo Tabs ✅
 18. 指定目标设备推送 → device-select dropdown + targetDisplayId ✅
 19. 拖拽排序待办事项 → HTML5 Drag API + drag handle + reorder 保存 ✅
+20. 推送笔记智能回退 → 无编辑器时 NotePushModal 搜索选择文件推送 ✅
 ```
 
 ## WS 消息类型总览

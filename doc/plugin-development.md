@@ -173,7 +173,12 @@ CSS Grid 3 列布局。时间卡片占 1 列，快捷入口占 2 列，两者宽
 | 自动推送 | 每次 saveTasksToFile() 后自动发送 kanban:sync 到 Core |
 | 手动推送 | 待办清单标题栏 📲 推送按钮，点击后推送当前清单 |
 | 设备状态 | 快捷入口卡片右侧内联显示手机在线/离线状态 |
-| 断线重连 | Core 断开后每 5 秒自动重连 |
+| 断线重连 | Core 断开后指数退避自动重连（1s→2s→4s→…→30s） |
+| 推送笔记 | 快捷入口"推送笔记 📤"：有编辑器时推送当前笔记，无编辑器时弹出 NotePushModal 搜索选择任意 .md 文件推送 |
+| 多任务列表推送 | "推送全部"按钮 + 连接时自动推送所有清单 |
+| 指定设备推送 | 设备选择器下拉框 + targetDisplayId 参数传递 |
+| 设备管理 | 设备管理按钮 + DeviceManagerModal（查看/移除已配对设备） |
+| 拖拽排序 | HTML5 Drag API + drag handle + reorder 保存 |
 | 推送反馈 | 推送成功/失败通过 sync:status 消息 + Obsidian Notice 提示 |
 | 设置页 | Core 地址配置 + 连接/断开按钮 + 实时状态文字 |
 | 主题同步 | MutationObserver 监听 Obsidian 主题变化，发送 theme:update 到 Core（含 CSS 变量） |
@@ -182,6 +187,7 @@ CSS Grid 3 列布局。时间卡片占 1 列，快捷入口占 2 列，两者宽
 
 ```
 插件 -> Core:  kanban:sync    (保存任务时自动发送)
+插件 -> Core:  note:sync      (推送笔记时发送)
 插件 -> Core:  theme:update   (Obsidian 主题切换时自动发送)
 Core -> 插件:  device:online  (手机上线通知)
 Core -> 插件:  device:offline (手机离线通知)
@@ -192,9 +198,8 @@ Core -> 插件:  sync:status    (推送送达/失败反馈)
 
 | 功能 | 优先级 |
 |------|--------|
-| 推送当前笔记内容到手机看板 | 中 |
-| 指定目标设备推送（多设备场景） | 低 |
-| 拖拽排序待办事项 | 低 |
+
+> 所有规划功能已全部实现完成。
 
 ## 构建与部署
 
@@ -302,3 +307,8 @@ test-vault/
 | 2026-05-30 | 键盘导航：任务项 tabindex+role+aria-label，筛选按钮 role=tablist/tab，Enter/Space/Delete/方向键支持 |
 | 2026-05-30 | 构建说明更新：源码修改后必须同步产物到 test-vault |
 | 2026-05-30 | 推送笔记到手机：sendNoteSync + 快捷入口"推送笔记"按钮 + note:sync 消息 |
+| 2026-05-30 | 推送笔记智能回退：无编辑器时弹出 NotePushModal（FuzzySuggestModal）搜索选择 Vault 中任意 .md 文件推送 |
+| 2026-05-30 | Display：Markdown 解析器重写，支持全级别标题/列表/代码块/引用/内联格式 |
+| 2026-05-30 | Display：移除"同步任务"标签页，笔记面板独立展示 |
+| 2026-05-30 | Display：番茄钟改造——图标按钮/设置弹窗/专注休息自动切换/自定义时长 |
+| 2026-05-30 | Display：时间卡片对齐插件格式——HH:MM:SS秒数/YYYY年M月D日/模拟时钟左数字右 |

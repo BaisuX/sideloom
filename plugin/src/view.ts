@@ -1,4 +1,4 @@
-import { ItemView, WorkspaceLeaf, Modal, Notice, Setting } from "obsidian";
+import { ItemView, WorkspaceLeaf, Modal, Notice, Setting, FuzzySuggestModal, App } from "obsidian";
 import type SideloomPlugin from "./main";
 import { QuickActionConfig, resolveFileName } from "./settings";
 
@@ -708,17 +708,17 @@ export class DashboardView extends ItemView {
   private async pushCurrentNote() {
     const editor = this.app.workspace.activeEditor?.editor;
     const file = this.app.workspace.activeEditor?.file;
-    if (!editor || !file) {
-      new Notice("Sideloom: 当前无打开的笔记");
+    if (editor && file) {
+      const content = editor.getValue();
+      if (!content.trim()) {
+        new Notice("Sideloom: 当前笔记无内容");
+        return;
+      }
+      this.plugin.sendNoteSync(file.name, content);
+      new Notice(`Sideloom: 已推送「${file.name}」`);
       return;
     }
-    const content = editor.getValue();
-    if (!content.trim()) {
-      new Notice("Sideloom: 当前笔记无内容");
-      return;
-    }
-    this.plugin.sendNoteSync(file.name, content);
-    new Notice(`Sideloom: 已推送「${file.name}」`);
+    new NotePushModal(this.app, this.plugin).open();
   }
 
   private async createOrOpenFile(fileName: string) {
@@ -1149,5 +1149,37 @@ class DeviceManagerModal extends Modal {
 
   onClose() {
     this.contentEl.empty();
+  }
+}
+
+class NotePushModal extends FuzzySuggestModal<string> {
+  private plugin: SideloomPlugin;
+
+  constructor(app: App, plugin: SideloomPlugin) {
+    super(app);
+    this.plugin = plugin;
+    this.setPlaceholder("搜索笔记推送到手机...");
+  }
+
+  getItems(): string[] {
+    return this.app.vault
+      .getFiles()
+      .filter((f) => f.extension === "md")
+      .map((f) => f.path);
+  }
+
+  getItemText(item: string): string {
+    return item;
+  }
+
+  onChooseItem(item: string): void {
+    this.app.vault.adapter.read(item).then((content) => {
+      if (!content.trim()) {
+        new Notice("Sideloom: 该笔记无内容");
+        return;
+      }
+      this.plugin.sendNoteSync(item, content);
+      new Notice(`Sideloom: 已推送「${item}」`);
+    });
   }
 }

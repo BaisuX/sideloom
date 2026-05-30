@@ -8,7 +8,8 @@ import type { TaskItem } from "../utils/parse";
 import type { NoteBlock } from "../utils/parse";
 import "./DashboardPage.css";
 
-const POMO_TOTAL = 25 * 60;
+const POMO_FOCUS_DEFAULT = 25;
+const POMO_BREAK_DEFAULT = 5;
 
 export function DashboardPage() {
   const [searchParams] = useSearchParams();
@@ -19,22 +20,33 @@ export function DashboardPage() {
   const { connected, onMessage, retryIn, isStale } = useWebSocket(isDemo ? null : wsUrl);
 
   const [clockTime, setClockTime] = useState("--:--");
+  const [clockSeconds, setClockSeconds] = useState("00");
   const [dateSolar, setDateSolar] = useState("");
   const [dateLunar, setDateLunar] = useState("");
   const [analogAngles, setAnalogAngles] = useState({ h: 0, m: 0, s: 0 });
 
-  const [pomoSeconds, setPomoSeconds] = useState(POMO_TOTAL);
+  const [pomoFocusMin, setPomoFocusMin] = useState(() => {
+    const stored = getStore().pomoFocusMin;
+    return typeof stored === "number" && stored > 0 ? stored : POMO_FOCUS_DEFAULT;
+  });
+  const [pomoBreakMin, setPomoBreakMin] = useState(() => {
+    const stored = getStore().pomoBreakMin;
+    return typeof stored === "number" && stored > 0 ? stored : POMO_BREAK_DEFAULT;
+  });
+  const [pomoSeconds, setPomoSeconds] = useState(pomoFocusMin * 60);
+  const [pomoTotal, setPomoTotal] = useState(pomoFocusMin * 60);
   const [pomoRunning, setPomoRunning] = useState(false);
-  const pomoRef = useRef(POMO_TOTAL);
+  const [pomoMode, setPomoMode] = useState<"focus" | "break">("focus");
+  const [pomoSetup, setPomoSetup] = useState(false);
+  const pomoRef = useRef(pomoFocusMin * 60);
   const pomoRunningRef = useRef(false);
+  const pomoTotalRef = useRef(pomoFocusMin * 60);
+  const pomoModeRef = useRef<"focus" | "break">("focus");
 
   const [tasksMap, setTasksMap] = useState<Map<string, TaskItem[]>>(new Map());
   const [activeList, setActiveList] = useState<string>("主清单");
-  const [syncedTasks, setSyncedTasks] = useState<TaskItem[]>([]);
   const [noteBlocks, setNoteBlocks] = useState<NoteBlock[]>([]);
   const [lastSync, setLastSync] = useState("");
-
-  const [activeTab, setActiveTab] = useState<"notes" | "sync-tasks">("notes");
   const [mobilePanel, setMobilePanel] = useState<"clock" | "notes" | "todos">("clock");
 
   const [toast, setToast] = useState<{ msg: string; error?: boolean } | null>(null);
@@ -138,8 +150,7 @@ export function DashboardPage() {
             return next;
           });
           setActiveList(name || "主清单");
-          setSyncedTasks(parsed);
-        } else if (content) {
+          } else if (content) {
           setNoteBlocks(parseMarkdown(content));
         } else {
           setNoteBlocks([]);
@@ -197,7 +208,6 @@ export function DashboardPage() {
       { id: "d5", label: "学习设计系统", priority: "medium", due: "2026-06-03", done: false },
     ]);
     setTasksMap(demoMap);
-    setSyncedTasks([...(demoMap.get("工作") || [])]);
     setNoteBlocks(parseMarkdown("## 今日重点\n\n### 上午\n- 完成 Core 的 WebSocket Hub\n- 修复推送时序问题\n\n### 下午\n- 手机端 UI 开发\n- 三端联调测试"));
     setLastSync(new Date().toLocaleTimeString("zh-CN", { hour12: false }));
   }, [isDemo]);
@@ -207,6 +217,7 @@ export function DashboardPage() {
     const tick = () => {
       const info = getDateInfo();
       setClockTime(info.time);
+      setClockSeconds(info.seconds);
       setDateSolar(info.solar);
       setDateLunar(info.lunar);
       setAnalogAngles({ h: info.hourAngle, m: info.minAngle, s: info.secAngle });
@@ -224,11 +235,34 @@ export function DashboardPage() {
       if (prev <= 0) {
         setPomoRunning(false);
         pomoRunningRef.current = false;
-        if (Notification.permission === "granted") {
-          new Notification("番茄钟完成", { body: "休息一下！", icon: "/favicon.svg" });
-        }
-        if (typeof navigator.vibrate === "function") {
-          navigator.vibrate([200, 100, 200]);
+        if (pomoModeRef.current === "focus") {
+          setPomoMode("break");
+          pomoModeRef.current = "break";
+          const total = pomoBreakMin * 60;
+          pomoRef.current = total;
+          pomoTotalRef.current = total;
+          setPomoSeconds(total);
+          setPomoTotal(total);
+          if (Notification.permission === "granted") {
+            new Notification("番茄钟完成", { body: "休息一下！", icon: "/favicon.svg" });
+          }
+          if (typeof navigator.vibrate === "function") {
+            navigator.vibrate([200, 100, 200]);
+          }
+        } else {
+          setPomoMode("focus");
+          pomoModeRef.current = "focus";
+          const total = pomoFocusMin * 60;
+          pomoRef.current = total;
+          pomoTotalRef.current = total;
+          setPomoSeconds(total);
+          setPomoTotal(total);
+          if (Notification.permission === "granted") {
+            new Notification("休息结束", { body: "开始专注！", icon: "/favicon.svg" });
+          }
+          if (typeof navigator.vibrate === "function") {
+            navigator.vibrate([200, 100, 200]);
+          }
         }
         return;
       }
@@ -237,23 +271,49 @@ export function DashboardPage() {
       setPomoSeconds(next);
     }, 1000);
     return () => clearInterval(id);
-  }, [pomoRunning]);
+  }, [pomoRunning, pomoFocusMin, pomoBreakMin]);
 
   const pomoStart = () => {
     if (pomoRunningRef.current) return;
     if (Notification.permission === "default") {
       Notification.requestPermission();
     }
-    if (pomoRef.current <= 0) { pomoRef.current = POMO_TOTAL; setPomoSeconds(POMO_TOTAL); }
+    if (pomoRef.current <= 0) {
+      pomoRef.current = pomoTotalRef.current;
+      setPomoSeconds(pomoTotalRef.current);
+    }
     pomoRunningRef.current = true;
     setPomoRunning(true);
+    setPomoSetup(false);
   };
   const pomoPause = () => { pomoRunningRef.current = false; setPomoRunning(false); };
   const pomoReset = () => {
     pomoRunningRef.current = false;
     setPomoRunning(false);
-    pomoRef.current = POMO_TOTAL;
-    setPomoSeconds(POMO_TOTAL);
+    pomoModeRef.current = "focus";
+    setPomoMode("focus");
+    const total = pomoFocusMin * 60;
+    pomoRef.current = total;
+    pomoTotalRef.current = total;
+    setPomoSeconds(total);
+    setPomoTotal(total);
+  };
+  const pomoSaveSettings = (focus: number, brk: number) => {
+    setPomoFocusMin(focus);
+    setPomoBreakMin(brk);
+    pomoModeRef.current = "focus";
+    setPomoMode("focus");
+    setPomoRunning(false);
+    pomoRunningRef.current = false;
+    const total = focus * 60;
+    pomoRef.current = total;
+    pomoTotalRef.current = total;
+    setPomoSeconds(total);
+    setPomoTotal(total);
+    const store = getStore();
+    setStore({ ...store, pomoFocusMin: focus, pomoBreakMin: brk });
+    setPomoSetup(false);
+    showToast("番茄钟设置已保存");
   };
 
   // ---- Burn-in Protection ----
@@ -337,11 +397,6 @@ export function DashboardPage() {
         <div className={`col-left panel-clock ${effectiveLayout === "tab" && mobilePanel !== "clock" ? "panel-hidden" : ""}`}>
           <div className="card clock-card">
             <div className="clock-inner">
-              <div className="clock-digital-wrap">
-                <span className="clock-digital">{clockTime}</span>
-                <span className="clock-date">{dateSolar}</span>
-                <span className="clock-lunar">{dateLunar}</span>
-              </div>
               <svg width="46" height="46" viewBox="0 0 64 64" className="analog-svg">
                 <circle cx="32" cy="32" r="27" fill="none" stroke="#e2e4e9" strokeWidth="3" />
                 <line x1="32" y1="32" x2={hh.x} y2={hh.y} stroke="#2e3338" strokeWidth="2.2" strokeLinecap="round" />
@@ -349,62 +404,71 @@ export function DashboardPage() {
                 <line x1="32" y1="32" x2={sh.x} y2={sh.y} stroke="#ef4444" strokeWidth="0.8" strokeLinecap="round" />
                 <circle cx="32" cy="32" r="2" fill="#6c6cf0" />
               </svg>
+              <div className="clock-digital-wrap">
+                <span className="clock-digital">{clockTime}<span className="clock-seconds">:{clockSeconds}</span></span>
+                <span className="clock-date">{dateSolar}</span>
+                <span className="clock-lunar">{dateLunar}</span>
+              </div>
             </div>
           </div>
           <div className="card pomo-card">
-            <div className="card-header">
-              <span className="card-title">番茄钟</span>
-              <span className="card-badge red">FOCUS</span>
-            </div>
             <div className="pomo-body">
-              <svg width="54" height="54" viewBox="0 0 72 72" className="pomo-svg" role="img" aria-label={`番茄钟 ${formatPomo(pomoSeconds)}`}>
+              <svg width="46" height="46" viewBox="0 0 72 72" className="pomo-svg" role="img" aria-label={`番茄钟 ${formatPomo(pomoSeconds)}`}>
                 <circle cx="36" cy="36" r="27" fill="none" stroke="#e2e4e9" strokeWidth="5" />
-                <circle cx="36" cy="36" r="27" fill="none" stroke="#ef4444" strokeWidth="5"
+                <circle cx="36" cy="36" r="27" fill="none" stroke={pomoMode === "focus" ? "#ef4444" : "#22c55e"} strokeWidth="5"
                   strokeDasharray="169.6"
-                  strokeDashoffset={169.6 * (1 - pomoSeconds / POMO_TOTAL)}
+                  strokeDashoffset={169.6 * (1 - pomoSeconds / pomoTotal)}
                   strokeLinecap="round" transform="rotate(-90 36 36)" />
               </svg>
               <span className="pomo-timer">{formatPomo(pomoSeconds)}</span>
             </div>
+            <div className="pomo-info">
+              <span className="pomo-mode-tag">{pomoMode === "focus" ? "专注" : "休息"}</span>
+              <span className="pomo-duration">{pomoMode === "focus" ? pomoFocusMin : pomoBreakMin} 分钟</span>
+            </div>
             <div className="pomo-actions">
-              <button className="btn" onClick={pomoPause}>暂停</button>
-              <button className="btn accent" onClick={pomoStart}>{pomoRunning ? "运行中" : "开始"}</button>
-              <button className="btn" onClick={pomoReset} aria-label="重置番茄钟">重置</button>
+              {pomoRunning ? (
+                <button className="pomo-btn" onClick={pomoPause} aria-label="暂停">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                </button>
+              ) : (
+                <button className="pomo-btn accent" onClick={pomoStart} aria-label={pomoRef.current <= 0 ? "重新开始" : "开始"}>
+                  <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+                </button>
+              )}
+              <button className="pomo-btn" onClick={pomoReset} aria-label="重置">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+              </button>
+              <button className="pomo-btn" onClick={() => { if (!pomoRunning) setPomoSetup(true); }} aria-label="设置">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              </button>
             </div>
           </div>
         </div>
 
-        {/* Panel: Notes + Sync Tasks */}
+        {/* Panel: Notes */}
         <div className={`card kanban-card panel-notes ${effectiveLayout === "tab" && mobilePanel !== "notes" ? "panel-hidden" : ""}`}>
-          <div className="kanban-tabs">
-            <button className={`kanban-tab ${activeTab === "notes" ? "active" : ""}`} onClick={() => setActiveTab("notes")}>当前笔记</button>
-            <button className={`kanban-tab ${activeTab === "sync-tasks" ? "active" : ""}`} onClick={() => setActiveTab("sync-tasks")}>同步任务</button>
-          </div>
           <div className="card-scroll">
-            {activeTab === "notes" ? (
-              <div className="note-view">
-                {noteBlocks.length === 0 ? (
-                  <div className="task-empty">等待 Obsidian 推送笔记…</div>
-                ) : (
-                  noteBlocks.map((b, i) => {
-                    if (b.type === "h3") return <h3 key={i} className="note-h3">{b.value}</h3>;
-                    if (b.type === "h4") return <h4 key={i} className="note-h4">{b.value}</h4>;
-                    if (b.type === "li") return <div key={i} className="note-li">  {b.value}</div>;
-                    if (b.type === "quote") return <div key={i} className="note-quote">{b.value}</div>;
-                    return <div key={i} className="note-text">{b.value}</div>;
-                  })
-                )}
-              </div>
-            ) : (
-              <>
-                {lastSync && <div className="sync-time">上次同步: {lastSync}</div>}
-                {syncedTasks.length === 0 ? (
-                  <div className="task-empty">等待同步…</div>
-                ) : (
-                  syncedTasks.map((t) => <TaskRow key={t.id} task={t} />)
-                )}
-              </>
-            )}
+            <div className="note-view">
+              {noteBlocks.length === 0 ? (
+                <div className="task-empty">等待 Obsidian 推送笔记…</div>
+              ) : (
+                noteBlocks.map((b, i) => {
+                  if (b.type === "h1") return <h2 key={i} className="note-h1" dangerouslySetInnerHTML={{ __html: b.value }} />;
+                  if (b.type === "h2") return <h3 key={i} className="note-h2" dangerouslySetInnerHTML={{ __html: b.value }} />;
+                  if (b.type === "h3") return <h4 key={i} className="note-h3" dangerouslySetInnerHTML={{ __html: b.value }} />;
+                  if (b.type === "h4") return <h5 key={i} className="note-h4" dangerouslySetInnerHTML={{ __html: b.value }} />;
+                  if (b.type === "h5") return <h6 key={i} className="note-h5" dangerouslySetInnerHTML={{ __html: b.value }} />;
+                  if (b.type === "h6") return <h6 key={i} className="note-h6" dangerouslySetInnerHTML={{ __html: b.value }} />;
+                  if (b.type === "li") return <div key={i} className="note-li" dangerouslySetInnerHTML={{ __html: b.value }} />;
+                  if (b.type === "oli") return <div key={i} className="note-oli" dangerouslySetInnerHTML={{ __html: b.value }} />;
+                  if (b.type === "quote") return <blockquote key={i} className="note-quote" dangerouslySetInnerHTML={{ __html: b.value }} />;
+                  if (b.type === "code") return <pre key={i} className="note-code"><code>{(b.lines || []).join("\n")}</code></pre>;
+                  if (b.type === "hr") return <hr key={i} className="note-hr" />;
+                  return <div key={i} className="note-text" dangerouslySetInnerHTML={{ __html: b.value }} />;
+                })
+              )}
+            </div>
           </div>
         </div>
 
@@ -463,6 +527,35 @@ export function DashboardPage() {
       )}
 
       {toast && <output className={`toast ${toast.error ? "error" : ""}`} aria-live="polite">{toast.msg}</output>}
+
+      {/* Pomo Setup Modal */}
+      {pomoSetup && (
+        <div className="pomo-modal-overlay" onClick={() => setPomoSetup(false)}>
+          <div className="pomo-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="pomo-modal-title">番茄钟设置</div>
+            <div className="pomo-modal-row">
+              <label>专注时长</label>
+              <input type="number" className="pomo-setup-input" min="1" max="120" defaultValue={pomoFocusMin} id="pomo-focus-input" />
+              <span>分钟</span>
+            </div>
+            <div className="pomo-modal-row">
+              <label>休息时长</label>
+              <input type="number" className="pomo-setup-input" min="1" max="60" defaultValue={pomoBreakMin} id="pomo-break-input" />
+              <span>分钟</span>
+            </div>
+            <div className="pomo-modal-actions">
+              <button className="btn" onClick={() => setPomoSetup(false)}>取消</button>
+              <button className="btn accent" onClick={() => {
+                const focusEl = document.getElementById("pomo-focus-input") as HTMLInputElement;
+                const breakEl = document.getElementById("pomo-break-input") as HTMLInputElement;
+                const focusVal = parseInt(focusEl?.value || String(POMO_FOCUS_DEFAULT), 10);
+                const breakVal = parseInt(breakEl?.value || String(POMO_BREAK_DEFAULT), 10);
+                pomoSaveSettings(isNaN(focusVal) || focusVal < 1 ? POMO_FOCUS_DEFAULT : focusVal, isNaN(breakVal) || breakVal < 1 ? POMO_BREAK_DEFAULT : breakVal);
+              }}>保存</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Settings Menu */}
       {showSettings && (

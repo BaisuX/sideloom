@@ -25,24 +25,119 @@ export function parseTasks(md: string): TaskItem[] {
   }, []);
 }
 
-interface NoteBlock {
-  type: "h3" | "h4" | "li" | "quote" | "text";
+export interface NoteBlock {
+  type: "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "li" | "oli" | "quote" | "code" | "hr" | "text";
   value: string;
+  lines?: string[];
 }
 
-export type { NoteBlock };
+const HEADING_RE = /^(#{1,6}) (.+)$/;
+const UL_RE = /^[-*+] (.+)$/;
+const OL_RE = /^(\d+)\. (.+)$/;
+const HR_RE = /^(---|\*\*\*|___)\s*$/;
 
 export function parseMarkdown(md: string): NoteBlock[] {
   if (!md) return [];
-  return md.split("\n").reduce<NoteBlock[]>((acc, line) => {
-    if (!line.trim()) return acc;
-    if (line.startsWith("### ")) acc.push({ type: "h4", value: line.slice(4) });
-    else if (line.startsWith("## ")) acc.push({ type: "h3", value: line.slice(3) });
-    else if (line.startsWith("- ")) acc.push({ type: "li", value: line.slice(2) });
-    else if (line.startsWith("> ")) acc.push({ type: "quote", value: line.slice(2) });
-    else acc.push({ type: "text", value: line });
-    return acc;
-  }, []);
+  const lines = md.split("\n");
+  const blocks: NoteBlock[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const raw = lines[i];
+    const trimmed = raw.trim();
+
+    if (trimmed === "") {
+      i++;
+      continue;
+    }
+
+    const headingM = trimmed.match(HEADING_RE);
+    if (headingM) {
+      const level = headingM[1].length;
+      blocks.push({
+        type: `h${level}` as NoteBlock["type"],
+        value: inlineToHtml(headingM[2]),
+      });
+      i++;
+      continue;
+    }
+
+    if (trimmed.startsWith("```")) {
+      const lang = trimmed.slice(3).trim();
+      const codeLines: string[] = [];
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith("```")) {
+        codeLines.push(lines[i]);
+        i++;
+      }
+      i++;
+      blocks.push({
+        type: "code",
+        value: lang,
+        lines: codeLines,
+      });
+      continue;
+    }
+
+    const ulM = trimmed.match(UL_RE);
+    if (ulM) {
+      blocks.push({
+        type: "li",
+        value: inlineToHtml(ulM[1]),
+      });
+      i++;
+      continue;
+    }
+
+    const olM = trimmed.match(OL_RE);
+    if (olM) {
+      blocks.push({
+        type: "oli",
+        value: inlineToHtml(olM[2]),
+      });
+      i++;
+      continue;
+    }
+
+    if (trimmed.startsWith("> ")) {
+      blocks.push({
+        type: "quote",
+        value: inlineToHtml(trimmed.slice(2)),
+      });
+      i++;
+      continue;
+    }
+
+    if (HR_RE.test(trimmed)) {
+      blocks.push({ type: "hr", value: "" });
+      i++;
+      continue;
+    }
+
+    blocks.push({
+      type: "text",
+      value: inlineToHtml(raw),
+    });
+    i++;
+  }
+
+  return blocks;
+}
+
+const BOLD_RE = /\*\*(.+?)\*\*/g;
+const ITALIC_RE = /\*(.+?)\*/g;
+const STRIKE_RE = /~~(.+?)~~/g;
+const INLINE_CODE_RE = /`([^`]+)`/g;
+
+function inlineToHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(INLINE_CODE_RE, '<code class="note-inline-code">$1</code>')
+    .replace(BOLD_RE, "<strong>$1</strong>")
+    .replace(ITALIC_RE, "<em>$1</em>")
+    .replace(STRIKE_RE, "<s>$1</s>");
 }
 
 export { TAG_LABEL, PRIO_LABEL };

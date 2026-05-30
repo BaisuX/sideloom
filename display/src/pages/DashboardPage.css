@@ -30,41 +30,74 @@
 
 /* ---- Clock ---- */
 .clock-card { align-items: center; justify-content: center; flex: 1; }
-.clock-inner { display: flex; align-items: center; justify-content: center; }
+.clock-inner { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .clock-digital-wrap { text-align: center; }
 .clock-digital { font-family: var(--font-mono); font-size: 34px; font-weight: 400; color: var(--text-normal); }
-.clock-date { display: block; font-size: 12px; color: var(--text-faint); }
+.clock-seconds { font-size: 0.45em; color: var(--text-faint); font-weight: 300; }
+.clock-date { display: block; font-size: 12px; color: var(--text-faint); margin-top: 2px; }
 .clock-lunar { display: block; font-size: 10px; color: var(--text-faint); opacity: 0.7; margin-top: 1px; }
 .analog-svg { flex-shrink: 0; }
 
 /* ---- Pomodoro ---- */
-.pomo-card { flex: 1; }
-.pomo-body { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1; }
+.pomo-card { flex: 1; flex-direction: column; justify-content: center; }
+.pomo-body { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .pomo-svg { flex-shrink: 0; }
-.pomo-timer { font-family: var(--font-mono); font-size: 24px; font-weight: 400; color: var(--text-normal); }
-.pomo-actions { display: flex; gap: 5px; justify-content: center; margin-top: 4px; }
+.pomo-timer { font-family: var(--font-mono); font-size: 20px; font-weight: 400; color: var(--text-normal); }
+.pomo-info { display: flex; justify-content: center; gap: 6px; margin-top: 4px; }
+.pomo-mode-tag { font-size: 9px; font-weight: 600; padding: 1px 6px; border-radius: 3px; background: rgba(239,68,68,0.1); color: #ef4444; }
+.pomo-duration { font-size: 9px; color: var(--text-faint); }
+.pomo-actions { display: flex; gap: 4px; justify-content: center; margin-top: 4px; }
+.pomo-btn {
+  width: 30px; height: 30px; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg-primary); border: 1px solid var(--border);
+  cursor: pointer; padding: 0; color: var(--text-muted);
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.pomo-btn svg { width: 14px; height: 14px; }
+.pomo-btn.accent { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+.pomo-modal-overlay {
+  position: fixed; inset: 0; z-index: 100;
+  background: rgba(0,0,0,0.4);
+  display: flex; align-items: center; justify-content: center;
+  animation: fadeIn 0.2s ease;
+}
+.pomo-modal {
+  background: var(--bg-primary); border: 1px solid var(--border);
+  border-radius: 12px; padding: 16px 20px; min-width: 200px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+}
+.pomo-modal-title { font-size: 13px; font-weight: 600; color: var(--text-normal); margin-bottom: 12px; text-align: center; }
+.pomo-modal-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
+.pomo-modal-row label { min-width: 56px; }
+.pomo-modal-row span { font-size: 10px; color: var(--text-faint); }
+.pomo-setup-input { width: 48px; padding: 3px 4px; font-size: 12px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-primary); color: var(--text-normal); text-align: center; font-family: inherit; }
+.pomo-modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .pomo-modal-overlay { animation: none; }
+}
 
 /* ---- Kanban ---- */
 .kanban-card { overflow: hidden; }
-.kanban-tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 6px; gap: 2px; flex-shrink: 0; }
-.kanban-tab {
-  padding: 4px 12px; font-size: 10px; font-weight: 500; color: var(--text-muted);
-  cursor: pointer; border: none; border-bottom: 2px solid transparent;
-  background: none; font-family: inherit;
-  transition: color 0.15s, border-color 0.15s;
-}
-.kanban-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
 /* ---- Note ---- */
 .note-view { font-size: 11px; }
+.note-h1 { display: block; font-size: 15px; color: var(--text-normal); font-weight: 700; margin: 10px 0 4px; line-height: 1.3; }
+.note-h2 { display: block; font-size: 13px; color: var(--text-normal); font-weight: 600; margin: 8px 0 3px; line-height: 1.3; }
 .note-h3 { display: block; font-size: 12px; color: var(--text-normal); font-weight: 600; margin: 6px 0 2px; }
 .note-h4 { display: block; font-size: 10px; color: var(--accent); font-weight: 600; margin: 6px 0 2px; }
+.note-h5 { display: block; font-size: 10px; color: var(--text-normal); font-weight: 600; margin: 4px 0 1px; }
+.note-h6 { display: block; font-size: 10px; color: var(--text-muted); font-weight: 600; margin: 4px 0 1px; text-transform: uppercase; letter-spacing: 0.5px; }
 .note-li { display: block; font-size: 10px; color: var(--text-muted); line-height: 1.5; padding-left: 4px; }
+.note-li::before { content: "• "; color: var(--text-faint); }
+.note-oli { display: block; font-size: 10px; color: var(--text-muted); line-height: 1.5; padding-left: 4px; }
 .note-quote { font-size: 10px; color: var(--text-muted); border-left: 2px solid var(--accent); padding-left: 8px; margin: 4px 0; font-style: italic; opacity: 0.8; }
+.note-code { font-size: 10px; font-family: var(--font-mono); background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 4px; padding: 6px 8px; margin: 4px 0; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+.note-code code { color: var(--text-normal); background: none; border: none; padding: 0; }
+.note-inline-code { font-family: var(--font-mono); font-size: 0.9em; background: var(--bg-secondary); padding: 1px 3px; border-radius: 3px; color: var(--accent); }
+.note-hr { border: none; border-top: 1px solid var(--border); margin: 6px 0; opacity: 0.5; }
 .note-text { display: block; font-size: 10px; color: var(--text-muted); line-height: 1.5; }
-
-/* ---- Sync Time ---- */
-.sync-time { display: block; font-size: 9px; color: var(--text-faint); margin-bottom: 6px; }
 
 /* ---- Todo ---- */
 .todo-card { overflow: hidden; }
@@ -198,7 +231,13 @@
   .task-label { font-size: 13px; }
   .task-meta { font-size: 10px; }
   .note-view { font-size: 13px; }
+  .note-h1 { font-size: 16px; }
+  .note-h2 { font-size: 14px; }
   .note-h3 { font-size: 14px; }
+  .note-h4 { font-size: 12px; }
   .note-li { font-size: 12px; }
+  .note-oli { font-size: 12px; }
+  .note-code { font-size: 11px; }
+  .note-text { font-size: 12px; }
   .settings-menu { right: 8px; bottom: 48px; }
 }

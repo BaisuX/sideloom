@@ -23,15 +23,12 @@ export function getDateInfo() {
   const hs = (now.getHours() % 12) + ms / 60;
   return {
     time: `${h}:${m}`,
-    solar: `${now.getMonth() + 1}月${now.getDate()}日 ${WEEKDAYS[now.getDay()]}`,
+    seconds: String(s).padStart(2, "0"),
+    solar: `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 ${WEEKDAYS[now.getDay()]}`,
     lunar: getLunar(now),
-    hours: now.getHours(),
-    minutes: now.getMinutes(),
-    seconds: s,
     hourAngle: hs * 30,
     minAngle: ms * 6,
     secAngle: s * 6,
-    hAngle: hs * 30,
   };
 }
 
