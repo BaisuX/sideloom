@@ -54,6 +54,7 @@
 | P6 | 设备管理面板 | DeviceManagerModal，查看/移除已配对设备 | ✅ |
 | P7 | 多任务列表推送 | pushAllFiles + "推送全部"按钮 + 连接时自动推送所有清单 | ✅ |
 | P8 | 指定目标设备推送 | 设备选择器下拉框 + targetDisplayId 参数传递 | ✅ |
+| P9 | 拖拽排序待办事项 | HTML5 Drag API + drag handle + reorder 保存 | ✅ |
 
 ---
 
@@ -103,13 +104,12 @@
 
 | 功能 | 优先级 | 说明 |
 |------|--------|------|
-| 拖拽排序待办事项 | 低 | 插件 Dashboard 拖拽重排 |
+
+> 所有规划功能已全部实现完成。
 
 ## 后续改进建议
 
-| 类别 | 建议 | 优先级 |
-|------|------|--------|
-| 拖拽排序待办事项 | 插件 Dashboard 拖拽重排 | 低 |
+> 暂无。所有功能已实现完成。
 
 ---
 
@@ -155,6 +155,7 @@
 16. 主题 CSS 变量 → theme:update colors 应用 Obsidian CSS 变量到 Display ✅
 17. 多任务列表订阅 → pushAllFiles + tasksMap + Todo Tabs ✅
 18. 指定目标设备推送 → device-select dropdown + targetDisplayId ✅
+19. 拖拽排序待办事项 → HTML5 Drag API + drag handle + reorder 保存 ✅
 ```
 
 ## WS 消息类型总览

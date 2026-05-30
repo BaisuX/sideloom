@@ -391,6 +391,29 @@
 .sideloom-dashboard .sl-task-item:hover .sl-task-delete { opacity: 1; }
 .sideloom-dashboard .sl-task-delete:hover { color: var(--color-red); }
 
+/* ---- Drag Handle ---- */
+.sideloom-dashboard .sl-task-drag-handle {
+  font-size: 12px;
+  color: var(--text-faint);
+  cursor: grab;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 0.2s;
+  user-select: none;
+  line-height: 1.5;
+  padding: 0 2px;
+}
+.sideloom-dashboard .sl-task-item:hover .sl-task-drag-handle { opacity: 0.5; }
+.sideloom-dashboard .sl-task-drag-handle:hover { opacity: 1; color: var(--text-muted); }
+
+/* ---- Drag States ---- */
+.sideloom-dashboard .sl-task-item.sl-dragging {
+  opacity: 0.4;
+}
+.sideloom-dashboard .sl-task-item.sl-drag-over {
+  border-top: 2px solid var(--interactive-accent);
+}
+
 /* ---- Inline Edit ---- */
 .sideloom-dashboard .sl-task-edit-form {
   display: flex;

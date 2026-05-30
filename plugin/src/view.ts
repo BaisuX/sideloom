@@ -475,7 +475,8 @@ export class DashboardView extends ItemView {
     return filtered
       .map(
         (t) => `
-        <li class="sl-task-item${t.done ? " done" : ""}" data-id="${t.id}" tabindex="0" role="listitem" aria-label="${this.escapeHtml(t.label)}">
+        <li class="sl-task-item${t.done ? " done" : ""}" data-id="${t.id}" tabindex="0" role="listitem" aria-label="${this.escapeHtml(t.label)}" draggable="true">
+          <span class="sl-task-drag-handle" aria-hidden="true">⠿</span>
           <span class="sl-task-checkbox">✓</span>
           <span class="sl-task-label">${this.escapeHtml(t.label)}</span>
           <span class="sl-task-meta">
@@ -521,6 +522,16 @@ export class DashboardView extends ItemView {
 
   private async deleteTask(id: string) {
     this.tasks = this.tasks.filter((t) => t.id !== id);
+    await this.saveTasksToFile();
+    this.refreshTaskList();
+  }
+
+  private async reorderTask(draggedId: string, targetId: string) {
+    const fromIdx = this.tasks.findIndex((t) => t.id === draggedId);
+    const toIdx = this.tasks.findIndex((t) => t.id === targetId);
+    if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
+    const [moved] = this.tasks.splice(fromIdx, 1);
+    this.tasks.splice(toIdx, 0, moved);
     await this.saveTasksToFile();
     this.refreshTaskList();
   }
@@ -797,17 +808,55 @@ export class DashboardView extends ItemView {
   }
 
   private attachTaskListeners() {
+    let draggedId: string | null = null;
+    let draggedOverId: string | null = null;
+
     this.contentEl.querySelectorAll(".sl-task-item").forEach((item) => {
       const el = item as HTMLElement;
       
       el.addEventListener("click", (e) => {
         const target = e.target as HTMLElement;
         if (target.closest(".sl-task-delete") || target.closest(".sl-task-edit")) return;
+        if (target.closest(".sl-task-drag-handle")) return;
         const id = el.dataset.id;
         if (id) {
           el.classList.toggle("done");
           this.toggleTask(id);
         }
+      });
+
+      el.addEventListener("dragstart", (e) => {
+        draggedId = el.dataset.id || null;
+        el.classList.add("sl-dragging");
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", el.dataset.id || "");
+        }
+      });
+
+      el.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+        draggedOverId = el.dataset.id || null;
+        this.contentEl.querySelectorAll(".sl-task-item").forEach((i) => i.classList.remove("sl-drag-over"));
+        el.classList.add("sl-drag-over");
+      });
+
+      el.addEventListener("drop", async (e) => {
+        e.preventDefault();
+        el.classList.remove("sl-drag-over");
+        if (draggedId && draggedOverId && draggedId !== draggedOverId) {
+          await this.reorderTask(draggedId, draggedOverId);
+        }
+      });
+
+      el.addEventListener("dragend", () => {
+        draggedId = null;
+        draggedOverId = null;
+        this.contentEl.querySelectorAll(".sl-task-item").forEach((i) => {
+          i.classList.remove("sl-dragging");
+          i.classList.remove("sl-drag-over");
+        });
       });
 
       el.addEventListener("keydown", (e: KeyboardEvent) => {
