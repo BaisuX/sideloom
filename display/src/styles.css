@@ -1,5 +1,5 @@
 :root {
-  --bg: #ffffff;
+  --bg: #edeef2;
   --bg-secondary: #f6f7f9;
   --bg-primary: #ffffff;
   --bg-hover: #eef0f4;
@@ -17,17 +17,33 @@
   --radius-m: 12px;
   --font-mono: "SF Mono", "Fira Code", "Cascadia Code", monospace;
   --font-interface: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --glass: color-mix(in srgb, var(--bg-primary) 82%, transparent);
+  --glass-strong: color-mix(in srgb, var(--bg-primary) 92%, transparent);
+}
+@supports not (backdrop-filter: blur(1px)) {
+  :root {
+    --glass: var(--bg-primary);
+    --glass-strong: var(--bg-primary);
+  }
 }
 
 *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 html, body, #root { width: 100%; height: 100%; overflow: hidden; }
-body { font-family: var(--font-interface); background: var(--bg); }
+body {
+  font-family: var(--font-interface);
+  background:
+    radial-gradient(ellipse at 20% 50%, rgba(108, 108, 240, 0.04) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 20%, rgba(168, 85, 247, 0.03) 0%, transparent 50%),
+    var(--bg);
+}
 html { color-scheme: light; }
 [data-theme="dark"] { color-scheme: dark; }
 
 .card {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
+  background: var(--glass-strong);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
   border-radius: var(--radius-m);
   padding: 12px 16px;
   display: flex;
@@ -65,7 +81,9 @@ html { color-scheme: light; }
 .task-item {
   display: flex; align-items: flex-start; gap: 7px;
   padding: 5px 8px; border-radius: var(--radius-s);
-  background: var(--bg-primary); margin-bottom: 3px;
+  background: var(--glass); margin-bottom: 3px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   cursor: default;
 }
 .task-item.done .task-label { text-decoration: line-through; color: var(--text-faint); }
@@ -96,7 +114,10 @@ html { color-scheme: light; }
 .btn {
   padding: 5px 14px; border-radius: var(--radius-s); font-size: 11px;
   font-weight: 500; cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s;
-  border: 1px solid var(--border); background: var(--bg-primary);
+  border: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  background: var(--glass);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   color: var(--text-muted); font-family: inherit;
 }
 .btn:focus-visible {
@@ -120,7 +141,7 @@ html { color-scheme: light; }
 
 /* ---- Dark Theme ---- */
 [data-theme="dark"] {
-  --bg: #1a1b23;
+  --bg: #15161e;
   --bg-secondary: #242632;
   --bg-primary: #1e1f2a;
   --bg-hover: #2e3040;
@@ -134,13 +155,18 @@ html { color-scheme: light; }
   --green: #4ade80;
   --red: #f87171;
   --orange: #fbbf24;
+  --glass: color-mix(in srgb, var(--bg-primary) 82%, transparent);
+  --glass-strong: color-mix(in srgb, var(--bg-primary) 92%, transparent);
   color-scheme: dark;
 }
 
 /* ---- Settings Menu ---- */
 .settings-menu {
   position: absolute; bottom: 52px; right: 18px;
-  background: var(--bg); border: 1px solid var(--border);
+  background: var(--glass-strong);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
   border-radius: var(--radius-m); padding: 12px 16px;
   z-index: 60; min-width: 160px;
   box-shadow: 0 4px 20px rgba(0,0,0,.10);

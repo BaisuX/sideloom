@@ -104,6 +104,8 @@
 | D13 | 双向任务同步 | 点击完成 → kanban:task-update → Core → Plugin → Obsidian | ✅ |
 | D14 | 扫码连接 | QRL 弹窗 + URL 自动配对 + BarcodeDetector 摄像头扫码 | ✅ |
 | D15 | 待办清单排序 | 默认/优先级/截止日期三种排序，持久化 | ✅ |
+| D16 | 毛玻璃质感 | backdrop-filter blur 应用于所有卡片/按钮/弹窗，@supports 降级 | ✅ |
+| D17 | README 完善 | 功能列表/技术栈/快速开始/使用说明/消息协议/文档索引 | ✅ |
 
 ---
 
