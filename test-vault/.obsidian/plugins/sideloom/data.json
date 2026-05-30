@@ -15,7 +15,7 @@
     "fileNameFormat": "idea-{{date}}"
   },
   "taskOutputFolder": "task",
-  "coreUrl": "ws://localhost:3000/ws",
+  "coreUrl": "ws://localhost:30001/ws",
   "coreToken": "sk_3405c879a6fe4609bf1671b8e201ec86",
   "tasks": [
     {

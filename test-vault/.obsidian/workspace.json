@@ -8,18 +8,6 @@
         "type": "tabs",
         "children": [
           {
-            "id": "8ded2e39b98bb8d3",
-            "type": "leaf",
-            "pinned": true,
-            "state": {
-              "type": "sideloom-dashboard-view",
-              "state": {},
-              "pinned": true,
-              "icon": "columns",
-              "title": "Sideloom"
-            }
-          },
-          {
             "id": "aa273de0719fe5c8",
             "type": "leaf",
             "state": {
@@ -32,8 +20,19 @@
               "icon": "lucide-file",
               "title": "daily-20260530"
             }
+          },
+          {
+            "id": "b1003612b040ee0a",
+            "type": "leaf",
+            "state": {
+              "type": "sideloom-dashboard-view",
+              "state": {},
+              "icon": "columns",
+              "title": "Sideloom"
+            }
           }
-        ]
+        ],
+        "currentTab": 1
       }
     ],
     "direction": "vertical"
@@ -194,7 +193,7 @@
       "sideloom:打开 Sideloom": false
     }
   },
-  "active": "22cbe16097215996",
+  "active": "b1003612b040ee0a",
   "lastOpenFiles": [
     "daily/daily-template.md",
     "daily/daily-20260530.md",

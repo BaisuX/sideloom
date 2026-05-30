@@ -11,6 +11,8 @@ export default class SideloomPlugin extends Plugin {
   ws: WebSocket | null = null;
   coreConnected = false;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private reconnectDelay = 1000;
+  private static readonly MAX_RECONNECT_DELAY = 30000;
   onlineDisplays: Map<string, string> = new Map();
   private themeObserver: MutationObserver | null = null;
 
@@ -136,6 +138,7 @@ export default class SideloomPlugin extends Plugin {
     }
 
     this.ws.onopen = () => {
+      this.reconnectDelay = 1000;
       this.coreConnected = true;
       this.refreshViewStatus();
       this.sendThemeUpdate();
@@ -196,6 +199,7 @@ export default class SideloomPlugin extends Plugin {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
+    this.reconnectDelay = 1000;
     if (this.ws) {
       this.ws.close();
       this.ws = null;
@@ -207,12 +211,14 @@ export default class SideloomPlugin extends Plugin {
 
   private scheduleReconnect() {
     if (this.reconnectTimer) return;
+    const delay = this.reconnectDelay;
+    this.reconnectDelay = Math.min(this.reconnectDelay * 2, SideloomPlugin.MAX_RECONNECT_DELAY);
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       if (!this.ws && this.settings.coreUrl) {
         this.connectCore();
       }
-    }, 5000);
+    }, delay);
   }
 
   private refreshViewStatus() {

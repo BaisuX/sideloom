@@ -83,6 +83,16 @@
   border-color: var(--accent);
   color: var(--accent);
 }
+.dock-btn.install-btn {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  animation: pulse-install 2s ease-in-out infinite;
+}
+@keyframes pulse-install {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(108,108,240,0.3); }
+  50% { box-shadow: 0 0 0 6px rgba(108,108,240,0); }
+}
 
 /* ---- Reconnecting ---- */
 .status-dot.reconnecting {

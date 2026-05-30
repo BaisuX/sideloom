@@ -23,6 +23,7 @@
 |---|-----|------|------|
 | C1 | 静默异常日志 | 所有空 catch 块添加 console.error | ✅ |
 | C2 | 配对码防爆破 | IP 级频率限制（5次/分）+ 30分钟自动刷新 + regenerate API | ✅ |
+| C3 | 设备移除 API | DELETE /api/clients/:id，支持插件端移除已配对设备 | ✅ |
 
 ---
 
@@ -49,6 +50,8 @@
 | P2 | 删除确认弹窗 | ConfirmDeleteModal，Obsidian Modal 风格 | ✅ |
 | P3 | 键盘导航 | tabindex/role/aria-label + Enter/Space/Delete/方向键 | ✅ |
 | P4 | 推送笔记到手机 | sendNoteSync + 快捷入口"推送笔记"按钮 + note:sync 消息 | ✅ |
+| P5 | 指数退避重连 | 1s→2s→4s→…→30s，与 Display 端策略一致 | ✅ |
+| P6 | 设备管理面板 | DeviceManagerModal，查看/移除已配对设备 | ✅ |
 
 ---
 
@@ -95,18 +98,23 @@
 
 | 功能 | 优先级 | 说明 |
 |------|--------|------|
-| PWA 支持 | 中 | manifest.json + Service Worker，"添加到主屏幕" |
 | 指定目标设备推送（多设备场景） | 低 | 插件 UI 需增加设备选择器 |
 | 拖拽排序待办事项 | 低 | 插件 Dashboard 拖拽重排 |
+
+### Display 高优先级改进（续） ✅
+
+| # | 项 | 说明 | 状态 |
+|---|-----|------|------|
+| D7 | PWA 支持 | vite-plugin-pwa + manifest + Service Worker + 安装提示按钮 | ✅ |
 
 ## 后续改进建议
 
 | 类别 | 建议 | 优先级 |
 |------|------|--------|
-| 自动重连（插件） | Display 端已有，插件端可复用同样策略 | 低 |
-| 设备管理面板 | 插件中查看/移除已配对设备 | 低 |
 | 多任务列表订阅 | 同时同步多个任务文件到手机 | 低 |
 | 主题 CSS 变量 | Display 端应用 Obsidian CSS 变量颜色 | 低 |
+| 指定目标设备推送 | 多设备场景下选择推送目标 | 低 |
+| 拖拽排序待办事项 | 插件 Dashboard 拖拽重排 | 低 |
 
 ---
 
@@ -116,7 +124,7 @@
 |------|--------|------|------|----------|
 | Core | Node.js 20+ | TypeScript | `tsx watch` / `tsc` | `ws` |
 | Plugin | Obsidian API | TypeScript | `esbuild` | `obsidian` |
-| Display | 浏览器 | React 19 + TS | Vite 6 | `react-router-dom` v7 |
+| Display | 浏览器 | React 19 + TS | Vite 6 + vite-plugin-pwa | `react-router-dom` v7 |
 
 ---
 
@@ -146,6 +154,9 @@
 10. Display 设置菜单 → 手动切换浅色/深色/跟随 Obsidian ✅
 11. 插件 📤 按钮 → note:sync → Core 转发 → 手机 note:update → 笔记渲染 ✅
 12. 番茄钟归零 → Notification API + Vibration 震动通知 ✅
+13. PWA 安装 → vite-plugin-pwa + manifest + Service Worker + 安装按钮 ✅
+14. 插件指数退避重连 → 1s→2s→4s→…→30s ✅
+15. 设备管理面板 → GET /api/clients + DELETE /api/clients/:id + DeviceManagerModal ✅
 ```
 
 ## WS 消息类型总览

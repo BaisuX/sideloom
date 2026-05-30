@@ -343,6 +343,7 @@ export class DashboardView extends ItemView {
             <span class="sl-card-title">快捷入口</span>
             <div class="sl-card-header-right">
               <span id="sl-device-status-inline" class="sl-device-inline"></span>
+              <button class="sl-device-btn" id="sl-device-btn" title="设备管理">📱 设备</button>
               <span class="sl-card-badge">Quick</span>
             </div>
           </div>
@@ -683,6 +684,10 @@ export class DashboardView extends ItemView {
       }
     });
 
+    this.contentEl.querySelector("#sl-device-btn")?.addEventListener("click", () => {
+      new DeviceManagerModal(this.app, this.plugin).open();
+    });
+
     this.contentEl.querySelector("#sl-sort-btn")?.addEventListener("click", () => {
       const order: SortKey[] = ["default", "priority", "due"];
       const idx = order.indexOf(this.activeSort);
@@ -897,6 +902,75 @@ class ConfirmDeleteModal extends Modal {
       this.onConfirm();
       this.close();
     });
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
+class DeviceManagerModal extends Modal {
+  private plugin: SideloomPlugin;
+
+  constructor(app: any, plugin: SideloomPlugin) {
+    super(app);
+    this.plugin = plugin;
+  }
+
+  async onOpen() {
+    const { contentEl } = this;
+    contentEl.addClass("sl-device-modal");
+    contentEl.createEl("h3", { text: "设备管理" });
+    contentEl.createEl("p", { text: "已配对设备列表", cls: "sl-device-modal-sub" });
+
+    const listEl = contentEl.createDiv({ cls: "sl-device-list" });
+    listEl.createEl("div", { text: "加载中...", cls: "sl-device-loading" });
+
+    const httpBase = (this.plugin.settings.coreUrl || "ws://localhost:30001/ws").replace(/^ws/, "http").replace(/\/ws$/, "");
+
+    try {
+      const resp = await fetch(`${httpBase}/api/clients`);
+      if (!resp.ok) {
+        listEl.empty();
+        listEl.createEl("div", { text: "无法连接 Core", cls: "sl-device-error" });
+        return;
+      }
+      const { clients } = await resp.json() as { clients: Array<{ id: string; name: string; role: string; online: boolean; pairedAt: string }> };
+
+      listEl.empty();
+      if (clients.length === 0) {
+        listEl.createEl("div", { text: "暂无已配对设备", cls: "sl-device-empty" });
+        return;
+      }
+
+      for (const c of clients) {
+        const row = listEl.createDiv({ cls: "sl-device-row" });
+        row.createEl("span", { cls: `sl-device-row-dot ${c.online ? "on" : "off"}` });
+        row.createEl("span", { text: c.name, cls: "sl-device-row-name" });
+        row.createEl("span", { text: c.role, cls: "sl-device-row-role" });
+        row.createEl("span", { text: c.pairedAt?.slice(0, 10) || "", cls: "sl-device-row-date" });
+
+        const removeBtn = row.createEl("button", { text: "移除", cls: "sl-device-remove" });
+        removeBtn.addEventListener("click", async () => {
+          try {
+            const delResp = await fetch(`${httpBase}/api/clients/${c.id}`, { method: "DELETE" });
+            if (delResp.ok) {
+              row.remove();
+              new Notice(`Sideloom: 已移除设备「${c.name}」`);
+            } else {
+              new Notice("Sideloom: 移除设备失败");
+            }
+          } catch (e) {
+            console.error("[Sideloom] View: 移除设备失败", e);
+            new Notice("Sideloom: 移除设备失败");
+          }
+        });
+      }
+    } catch (e) {
+      console.error("[Sideloom] View: 获取设备列表失败", e);
+      listEl.empty();
+      listEl.createEl("div", { text: "无法连接 Core", cls: "sl-device-error" });
+    }
   }
 
   onClose() {

@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { getConfig } from "./config";
-import { loadStore, addClient, saveStore } from "./store";
+import { loadStore, addClient, removeClient, saveStore } from "./store";
 import { validatePairingToken, regeneratePairingToken } from "./pairing";
 import { attachWSServer, getOnlineStatus } from "./ws-hub";
 import type { ClientInfo, StoreData, RateLimitEntry } from "./types";
@@ -107,6 +107,22 @@ const server = createServer(async (req, res) => {
       pairedAt: c.pairedAt,
     }));
     json(res, 200, { clients: list });
+    return;
+  }
+
+  // DELETE /api/clients/:id
+  if (req.method === "DELETE" && url.pathname.startsWith("/api/clients/")) {
+    const id = url.pathname.split("/").pop();
+    if (!id) {
+      json(res, 400, { error: "Client ID required" });
+      return;
+    }
+    if (removeClient(store, id)) {
+      console.log(`[Core] 设备已移除: ${id}`);
+      json(res, 200, { removed: id });
+    } else {
+      json(res, 404, { error: "Client not found" });
+    }
     return;
   }
 
