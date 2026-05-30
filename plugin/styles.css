@@ -685,6 +685,20 @@
   border-color: var(--interactive-accent);
 }
 
+/* ---- Device Selector ---- */
+.sideloom-dashboard .sl-device-select {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: 3px 8px;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--text-muted);
+  outline: none;
+  cursor: pointer;
+  max-width: 120px;
+}
+
 /* ---- Device Manager Modal ---- */
 .sl-device-modal h3 {
   margin-bottom: 4px;

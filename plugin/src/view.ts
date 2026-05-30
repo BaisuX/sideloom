@@ -90,6 +90,7 @@ export class DashboardView extends ItemView {
 
   updateDeviceStatus() {
     const el = this.contentEl.querySelector("#sl-device-status-inline") as HTMLElement;
+    const select = this.contentEl.querySelector("#sl-device-select") as HTMLSelectElement;
     if (!el) return;
 
     const connected = this.plugin.coreConnected;
@@ -97,6 +98,9 @@ export class DashboardView extends ItemView {
     if (!connected) {
       el.innerHTML = '<span class="sl-device-dot off"></span> 未连接';
       el.className = "sl-device-inline sl-device-offline";
+      if (select) {
+        select.innerHTML = '<option value="">全部设备</option>';
+      }
       return;
     }
 
@@ -105,6 +109,9 @@ export class DashboardView extends ItemView {
 
     if (displays.size === 0) {
       el.innerHTML = '<span class="sl-device-dot on"></span> Core 已连接 · 等待设备';
+      if (select) {
+        select.innerHTML = '<option value="">全部设备</option>';
+      }
       return;
     }
 
@@ -113,6 +120,20 @@ export class DashboardView extends ItemView {
       names.push(name);
     }
     el.innerHTML = `<span class="sl-device-dot on"></span> ${names.join(", ")}`;
+
+    if (select) {
+      const currentValue = select.value;
+      select.innerHTML = '<option value="">全部设备</option>';
+      for (const [id, name] of displays) {
+        const opt = document.createElement("option");
+        opt.value = id;
+        opt.textContent = name;
+        select.appendChild(opt);
+      }
+      if (currentValue && displays.has(currentValue)) {
+        select.value = currentValue;
+      }
+    }
   }
 
   // ---- File Management ----
@@ -202,10 +223,10 @@ export class DashboardView extends ItemView {
     this.pushToCore();
   }
 
-  private pushToCore() {
+  private pushToCore(targetDisplayId?: string) {
     if (!this.plugin.ws || this.plugin.ws.readyState !== WebSocket.OPEN) return;
     const content = this.tasks.map((t) => this.taskToMarkdown(t)).join("\n");
-    this.plugin.sendKanbanSync(this.fileName(this.currentFile), content);
+    this.plugin.sendKanbanSync(this.fileName(this.currentFile), content, targetDisplayId);
   }
 
   async pushAllFiles() {
@@ -395,6 +416,7 @@ export class DashboardView extends ItemView {
             <span class="sl-card-title">待办清单</span>
             <div class="sl-card-header-right">
               <button class="sl-push-btn" id="sl-push-btn" title="推送到手机">📲 推送</button>
+              <select class="sl-device-select" id="sl-device-select"><option value="">全部设备</option></select>
               <button class="sl-push-btn sl-push-all-btn" id="sl-push-all-btn" title="推送全部清单">📲 全部</button>
               <select class="sl-file-select" id="sl-file-select">${this.buildFileOptions()}</select>
               <button class="sl-new-list-btn" id="sl-new-list-btn" title="新建清单">+</button>
@@ -696,7 +718,9 @@ export class DashboardView extends ItemView {
     });
 
     this.contentEl.querySelector("#sl-push-btn")?.addEventListener("click", () => {
-      this.pushToCore();
+      const select = this.contentEl.querySelector("#sl-device-select") as HTMLSelectElement;
+      const targetDisplayId = select?.value || undefined;
+      this.pushToCore(targetDisplayId);
       const btn = this.contentEl.querySelector("#sl-push-btn") as HTMLElement;
       if (btn) {
         btn.textContent = "✅ 已推送";

@@ -53,6 +53,7 @@
 | P5 | 指数退避重连 | 1s→2s→4s→…→30s，与 Display 端策略一致 | ✅ |
 | P6 | 设备管理面板 | DeviceManagerModal，查看/移除已配对设备 | ✅ |
 | P7 | 多任务列表推送 | pushAllFiles + "推送全部"按钮 + 连接时自动推送所有清单 | ✅ |
+| P8 | 指定目标设备推送 | 设备选择器下拉框 + targetDisplayId 参数传递 | ✅ |
 
 ---
 
@@ -102,14 +103,12 @@
 
 | 功能 | 优先级 | 说明 |
 |------|--------|------|
-| 指定目标设备推送（多设备场景） | 低 | 插件 UI 需增加设备选择器 |
 | 拖拽排序待办事项 | 低 | 插件 Dashboard 拖拽重排 |
 
 ## 后续改进建议
 
 | 类别 | 建议 | 优先级 |
 |------|------|--------|
-| 指定目标设备推送 | 多设备场景下选择推送目标 | 低 |
 | 拖拽排序待办事项 | 插件 Dashboard 拖拽重排 | 低 |
 
 ---
@@ -155,6 +154,7 @@
 15. 设备管理面板 → GET /api/clients + DELETE /api/clients/:id + DeviceManagerModal ✅
 16. 主题 CSS 变量 → theme:update colors 应用 Obsidian CSS 变量到 Display ✅
 17. 多任务列表订阅 → pushAllFiles + tasksMap + Todo Tabs ✅
+18. 指定目标设备推送 → device-select dropdown + targetDisplayId ✅
 ```
 
 ## WS 消息类型总览
