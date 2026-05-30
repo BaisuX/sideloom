@@ -17,7 +17,8 @@ export function wsConnect(url: string) {
   wsClose();
   try {
     wsInstance = new WebSocket(url);
-  } catch {
+  } catch (e) {
+    console.error("[Display] WS: 连接失败", e);
     notify({ type: "error" });
     return;
   }
@@ -25,7 +26,7 @@ export function wsConnect(url: string) {
   wsInstance.onclose = () => notify({ type: "disconnected" });
   wsInstance.onerror = () => notify({ type: "error" });
   wsInstance.onmessage = (e) => {
-    try { notify({ type: "message", data: JSON.parse(e.data) }); } catch {}
+    try { notify({ type: "message", data: JSON.parse(e.data) }); } catch (e) { console.error("[Display] WS: 消息 JSON 解析失败", e); }
   };
 }
 

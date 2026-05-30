@@ -1,7 +1,8 @@
 export function getStore(): Record<string, unknown> {
   try {
     return JSON.parse(localStorage.getItem("sideloom") || "{}");
-  } catch {
+  } catch (e) {
+    console.error("[Display] Store: localStorage 读取失败", e);
     return {};
   }
 }

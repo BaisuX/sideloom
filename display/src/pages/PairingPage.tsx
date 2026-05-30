@@ -29,7 +29,7 @@ export function PairingPage() {
           if (!urlInput) setUrlInput(`${host}:3000`);
           return;
         }
-      } catch {}
+      } catch (e) { console.error("[Display] Pairing: 自动检测 Core 失败", e); }
     }
   }
 
