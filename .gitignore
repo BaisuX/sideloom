@@ -3,6 +3,7 @@ node_modules/
 dist/
 .specstory/
 .opencode/
+.superpowers/
 
 # old plugin data
 test-vault/.obsidian/plugins/sideloom/data.json
