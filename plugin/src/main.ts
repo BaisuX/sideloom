@@ -119,7 +119,8 @@ export default class SideloomPlugin extends Plugin {
       await this.saveSettings();
 
       this.doConnect(`${wsBaseUrl}?token=${token}`);
-    } catch {
+    } catch (e) {
+      console.error("[Sideloom] Plugin: 连接 Core 失败", e);
       new Notice("Sideloom: 无法连接 Core，请确认 Core 已启动");
     }
   }
@@ -127,7 +128,8 @@ export default class SideloomPlugin extends Plugin {
   private doConnect(url: string) {
     try {
       this.ws = new WebSocket(url);
-    } catch {
+    } catch (e) {
+      console.error("[Sideloom] Plugin: WebSocket 连接异常", e);
       new Notice("Sideloom: WebSocket 连接失败");
       this.scheduleReconnect();
       return;
@@ -143,8 +145,8 @@ export default class SideloomPlugin extends Plugin {
       try {
         const msg = JSON.parse(event.data);
         this.handleMessage(msg);
-      } catch {
-        // ignore invalid messages
+      } catch (e) {
+        console.error("[Sideloom] Plugin: 消息 JSON 解析失败", e);
       }
     };
 

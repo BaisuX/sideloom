@@ -180,8 +180,8 @@ export class DashboardView extends ItemView {
       }
       await this.archiveOldTasks();
       return;
-    } catch {
-      // file doesn't exist
+    } catch (e) {
+      console.error("[Sideloom] View: 读取任务文件失败", e);
     }
     if (this.currentFile === this.mainTasksPath) {
       this.tasks = structuredClone(DEFAULT_TASKS);
@@ -236,8 +236,8 @@ export class DashboardView extends ItemView {
       const existing = await this.app.vault.adapter.read(archivePath);
       archiveLines = existing.split("\n");
       if (archiveLines[archiveLines.length - 1] === "") archiveLines.pop();
-    } catch {
-      archiveLines = ["# Sideloom 待办清单 (归档)", ""];
+    } catch (e) {
+      console.error("[Sideloom] View: 读取归档文件失败", e);
     }
 
     for (const t of toArchive) {
@@ -584,8 +584,8 @@ export class DashboardView extends ItemView {
     if (config.templateFile) {
       try {
         content = await this.app.vault.adapter.read(config.templateFile);
-      } catch {
-        // template file not found, proceed with empty content
+      } catch (e) {
+        console.error("[Sideloom] View: 读取模板文件失败", e);
       }
     }
 
