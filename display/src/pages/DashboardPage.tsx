@@ -34,6 +34,7 @@ export function DashboardPage() {
   const [lastSync, setLastSync] = useState("");
 
   const [activeTab, setActiveTab] = useState<"notes" | "sync-tasks">("notes");
+  const [mobilePanel, setMobilePanel] = useState<"clock" | "notes" | "todos">("clock");
 
   const [toast, setToast] = useState<{ msg: string; error?: boolean } | null>(null);
   const [burnShift, setBurnShift] = useState(0);
@@ -42,6 +43,10 @@ export function DashboardPage() {
   const [showSettings, setShowSettings] = useState(false);
   const [themeMode, setThemeMode] = useState<"light" | "dark" | "follow">(() => {
     return (getStore().themeMode as "light" | "dark" | "follow") || "follow";
+  });
+
+  const [layoutMode, setLayoutMode] = useState<"tab" | "stack">(() => {
+    return (getStore().layoutMode as "tab" | "stack") || "tab";
   });
 
   // Apply theme to root
@@ -65,6 +70,12 @@ export function DashboardPage() {
         document.documentElement.removeAttribute("data-theme");
       }
     }
+  }
+
+  function setLayout(mode: "tab" | "stack") {
+    setLayoutMode(mode);
+    setStore({ ...getStore(), layoutMode: mode });
+    showToast(mode === "tab" ? "布局: Tab 切换" : "布局: 垂直堆叠");
   }
 
   // ---- WebSocket message handler ----
@@ -228,9 +239,16 @@ export function DashboardPage() {
       </div>
 
       {/* Content Grid */}
-      <div className="main-grid">
-        {/* Left: Clock + Pomodoro */}
-        <div className="col-left">
+      <div className={`main-grid layout-${layoutMode}`}>
+        {/* Mobile Tab Bar */}
+        <div className="mobile-tab-bar">
+          <button className={`mobile-tab ${mobilePanel === "clock" ? "active" : ""}`} onClick={() => setMobilePanel("clock")}>⏰ 时间</button>
+          <button className={`mobile-tab ${mobilePanel === "notes" ? "active" : ""}`} onClick={() => setMobilePanel("notes")}>📝 笔记</button>
+          <button className={`mobile-tab ${mobilePanel === "todos" ? "active" : ""}`} onClick={() => setMobilePanel("todos")}>📋 待办</button>
+        </div>
+
+        {/* Panel: Clock + Pomodoro */}
+        <div className={`col-left panel-clock ${layoutMode === "tab" && mobilePanel !== "clock" ? "panel-hidden" : ""}`}>
           <div className="card clock-card">
             <div className="clock-inner">
               <div className="clock-digital-wrap">
@@ -247,7 +265,6 @@ export function DashboardPage() {
               </svg>
             </div>
           </div>
-
           <div className="card pomo-card">
             <div className="card-header">
               <span className="card-title">番茄钟</span>
@@ -256,16 +273,10 @@ export function DashboardPage() {
             <div className="pomo-body">
               <svg width="54" height="54" viewBox="0 0 72 72" className="pomo-svg">
                 <circle cx="36" cy="36" r="27" fill="none" stroke="#e2e4e9" strokeWidth="5" />
-                <circle
-                  cx="36" cy="36" r="27"
-                  fill="none"
-                  stroke="#ef4444"
-                  strokeWidth="5"
+                <circle cx="36" cy="36" r="27" fill="none" stroke="#ef4444" strokeWidth="5"
                   strokeDasharray="169.6"
                   strokeDashoffset={169.6 * (1 - pomoSeconds / POMO_TOTAL)}
-                  strokeLinecap="round"
-                  transform="rotate(-90 36 36)"
-                />
+                  strokeLinecap="round" transform="rotate(-90 36 36)" />
               </svg>
               <span className="pomo-timer">{formatPomo(pomoSeconds)}</span>
             </div>
@@ -277,21 +288,11 @@ export function DashboardPage() {
           </div>
         </div>
 
-        {/* Center: Note / Sync Tasks */}
-        <div className="card kanban-card">
+        {/* Panel: Notes + Sync Tasks */}
+        <div className={`card kanban-card panel-notes ${layoutMode === "tab" && mobilePanel !== "notes" ? "panel-hidden" : ""}`}>
           <div className="kanban-tabs">
-            <button
-              className={`kanban-tab ${activeTab === "notes" ? "active" : ""}`}
-              onClick={() => setActiveTab("notes")}
-            >
-              当前笔记
-            </button>
-            <button
-              className={`kanban-tab ${activeTab === "sync-tasks" ? "active" : ""}`}
-              onClick={() => setActiveTab("sync-tasks")}
-            >
-              同步任务
-            </button>
+            <button className={`kanban-tab ${activeTab === "notes" ? "active" : ""}`} onClick={() => setActiveTab("notes")}>当前笔记</button>
+            <button className={`kanban-tab ${activeTab === "sync-tasks" ? "active" : ""}`} onClick={() => setActiveTab("sync-tasks")}>同步任务</button>
           </div>
           <div className="card-scroll">
             {activeTab === "notes" ? (
@@ -321,8 +322,8 @@ export function DashboardPage() {
           </div>
         </div>
 
-        {/* Right: Todo List */}
-        <div className="card todo-card">
+        {/* Panel: Todos */}
+        <div className={`card todo-card panel-todos ${layoutMode === "tab" && mobilePanel !== "todos" ? "panel-hidden" : ""}`}>
           <div className="card-header">
             <span className="card-title">待办清单</span>
             <span className="card-badge">{tasks.length ? `${doneCount}/${tasks.length}` : "0"}</span>
@@ -380,6 +381,15 @@ export function DashboardPage() {
           <label>
             <input type="radio" name="theme" checked={themeMode === "follow"} onChange={() => setTheme("follow")} />
             跟随 Obsidian
+          </label>
+          <div className="menu-title" style={{ marginTop: 12 }}>布局模式</div>
+          <label>
+            <input type="radio" name="layout" checked={layoutMode === "tab"} onChange={() => setLayout("tab")} />
+            Tab 切换
+          </label>
+          <label>
+            <input type="radio" name="layout" checked={layoutMode === "stack"} onChange={() => setLayout("stack")} />
+            垂直堆叠
           </label>
         </div>
       )}

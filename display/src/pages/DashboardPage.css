@@ -107,3 +107,46 @@
   font-size: 13px; font-weight: 500;
 }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---- Mobile Tab Bar ---- */
+.mobile-tab-bar {
+  display: none;
+  gap: 4px; padding: 0 18px 4px; flex-shrink: 0;
+}
+.mobile-tab {
+  flex: 1; padding: 6px 4px; font-size: 11px; font-weight: 500;
+  color: var(--text-muted); cursor: pointer; border: none;
+  border-bottom: 2px solid transparent; background: none; font-family: inherit;
+  transition: color 0.15s, border-color 0.15s;
+}
+.mobile-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* ---- Panel Visibility (Tab mode) ---- */
+.panel-hidden { display: none !important; }
+
+/* ---- Responsive ---- */
+@media (max-width: 768px) {
+  .main-grid.layout-tab {
+    grid-template-columns: 1fr !important;
+  }
+  .main-grid.layout-tab .col-left { gap: 8px; }
+  .main-grid.layout-stack {
+    grid-template-columns: 1fr !important;
+    overflow-y: auto;
+  }
+  .mobile-tab-bar { display: flex; }
+  .status-bar { padding: 6px 12px 4px; }
+  .main-grid { padding: 4px 12px 6px; gap: 6px; }
+  .dock-row { padding: 4px 12px 6px; gap: 8px; }
+  .dock-btn { width: 38px; height: 38px; }
+  .dock-btn svg { width: 18px; height: 18px; }
+  .clock-digital { font-size: 28px; }
+  .card { padding: 10px 12px; }
+  .card-title { font-size: 11px; }
+  .task-label { font-size: 13px; }
+  .task-meta { font-size: 10px; }
+  .note-view { font-size: 13px; }
+  .note-h3 { font-size: 14px; }
+  .note-li { font-size: 12px; }
+  .settings-menu { right: 8px; bottom: 48px; }
+}
