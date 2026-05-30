@@ -170,6 +170,12 @@ export function DashboardPage() {
       if (prev <= 0) {
         setPomoRunning(false);
         pomoRunningRef.current = false;
+        if (Notification.permission === "granted") {
+          new Notification("番茄钟完成", { body: "休息一下！", icon: "/favicon.svg" });
+        }
+        if (typeof navigator.vibrate === "function") {
+          navigator.vibrate([200, 100, 200]);
+        }
         return;
       }
       const next = prev - 1;
@@ -181,6 +187,9 @@ export function DashboardPage() {
 
   const pomoStart = () => {
     if (pomoRunningRef.current) return;
+    if (Notification.permission === "default") {
+      Notification.requestPermission();
+    }
     if (pomoRef.current <= 0) { pomoRef.current = POMO_TOTAL; setPomoSeconds(POMO_TOTAL); }
     pomoRunningRef.current = true;
     setPomoRunning(true);
