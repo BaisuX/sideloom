@@ -1,37 +1,171 @@
 # Sideloom
 
-#### 介绍
-多端协同看板系统设计方案
+将闲置手机/平板转化为 Obsidian 的第二块屏幕，实时展示待办清单、笔记内容和番茄钟。
 
-#### 软件架构
-软件架构说明
+```
+Obsidian 插件(读/写 .md) ──WebSocket──> Core(纯中转) ──WebSocket──> 手机/平板(展示)
+```
 
+---
 
-#### 安装教程
+## 功能
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+| 功能 | 说明 |
+|------|------|
+| 待办清单管理 | 多任务清单（工作/生活/学习），筛选（全部/未完成/今天/明天/最近7天），排序（默认/优先级/截止日期），拖拽排序 |
+| 手机端同步展示 | WebSocket 实时推送，双向同步——手机点击完成任务自动写回 Obsidian |
+| 笔记推送 | 推送当前编辑器或搜索选择任意 .md 笔记到手机端，完整 Markdown 渲染 |
+| 时间卡片 | 模拟时钟 + 数字钟（含秒数）+ 公历/农历日期 |
+| 番茄钟 | 专注/休息自动切换，自定义时长，完成通知+震动，进度环 SVG |
+| 主题同步 | 自动跟随 Obsidian 深色/浅色主题，CSS 变量同步 |
+| 扫码连接 | 插件生成配对 QR 码，手机相机扫码或 Display 内摄像头扫码即连 |
+| PWA 支持 | 可安装到手机桌面，离线缓存 |
 
-#### 使用说明
+---
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+## 技术栈
 
-#### 参与贡献
+| 模块 | 运行时 | 语言 | 框架/打包 |
+|------|--------|------|-----------|
+| Core | Node.js 20+ | TypeScript 5.5 | ws 8.18 / tsx |
+| Plugin | Obsidian API 1.7 | TypeScript 5.5 | esbuild |
+| Display | 浏览器 | TypeScript 5.8 | React 19 + Vite 6 |
 
-1.  Fork 本仓库
-2.  新建 Feat_xxx 分支
-3.  提交代码
-4.  新建 Pull Request
+---
 
+## 项目结构
 
-#### 特技
+```
+sideloom/
+├── core/              # 后端中转服务
+├── plugin/            # Obsidian 插件
+├── display/           # 手机/平板 SPA (PWA)
+├── test-vault/        # Obsidian 测试仓库（含预装插件）
+├── doc/               # 设计文档与开发记录
+└── docs/superpowers/  # 功能规格文档
+```
 
-1.  使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2.  Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3.  你可以 [https://gitee.com/explore](https://gitee.com/explore) 这个地址来了解 Gitee 上的优秀开源项目
-4.  [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5.  Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
-6.  Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+---
+
+## 快速开始
+
+### 1. 启动 Core
+
+```bash
+cd core
+npm install
+npm run dev          # 开发模式，端口 30001
+# 或
+npm run build        # 编译 TypeScript
+node dist/index.js   # 生产运行
+```
+
+Core 启动后数据保存在 `~/.sideloom/`（配对 token、配置）。
+
+### 2. 安装插件
+
+```bash
+cd plugin
+npm install
+npm run build        # 编译插件
+# 将 main.js / manifest.json / styles.css 复制到 Obsidian plugins 目录
+cp main.js manifest.json styles.css <你的vault>/.obsidian/plugins/sideloom/
+```
+
+在 Obsidian 设置中启用插件。插件会自动连接到本地 Core（`ws://localhost:30001/ws`），首次配对自动完成。
+
+### 3. 打开手机 Display
+
+启动 Display 开发服务器：
+
+```bash
+cd display
+npm install
+npm run dev          # 端口 30002
+```
+
+也可以用 `npm run build` 构建后部署到本地或局域网 Web 服务器。
+
+**扫码连接：** 在 Obsidian 侧边栏打开 Sideloom 面板 → 快捷入口点击「扫码连接」→ 弹出 QR 码 → 手机相机扫码或在 Display 页面点击「扫码连接」扫描。
+
+**手动连接：** 在 Display 页面输入 Core 地址（如 `192.168.1.100:30001`）和配对码（显示在插件面板），点击"连接 Core"。
+
+---
+
+## 使用说明
+
+### 待办清单
+
+- **新增待办**：输入文字、选择优先级和截止日期，点击"新增"
+- **筛选**：全部 / 未完成 / 今天 / 明天 / 最近7天
+- **排序**：默认 / 优先级 / 截止日期（点击排序按钮切换）
+- **多清单**：下拉选择不同清单（会在 `task/` 目录下生成 `sideloom-tasks-xxx.md`）
+- **编辑**：悬停任务行，点击 ✎ 按钮修改文字/优先级/日期
+- **归档**：点击"📦 归档"手动移除已完成任务到 `-archive.md` 文件（自动归档：完成满 30 天）
+- **推送**：点击"📲 推送"将全部清单推送到手机端
+
+### 笔记推送
+
+- 有编辑器打开 → 推送当前笔记内容
+- 无编辑器 → 弹出文件搜索选择框，选择任意 .md 笔记推送
+
+### 手机端操作
+
+- 点击任务行可切换完成/未完成，自动同步回 Obsidian
+- 番茄钟控制：开始/暂停/重置/设置，专注结束自动切休息模式
+- 底部 Dock：重新连接 / 重新配对 / 常亮 / 烧屏防护 / 布局模式 / 设置
+
+---
+
+## 消息协议
+
+| 消息类型 | 方向 | 说明 |
+|----------|------|------|
+| `kanban:sync` | Plugin → Core | 待办数据推送 |
+| `kanban:update` | Core → Display | 待办推送到手机 |
+| `kanban:task-update` | Display → Core → Plugin | 手机完成任务同步回 Obsidian |
+| `kanban:ack` | Display → Core | 手机确认收到 |
+| `note:sync` | Plugin → Core | 笔记推送 |
+| `note:update` | Core → Display | 笔记推送到手机 |
+| `theme:update` | Plugin → Core → Display | 主题颜色同步 |
+| `device:online` | Core → Plugin | 设备上线通知 |
+| `device:offline` | Core → Plugin | 设备离线通知 |
+| `sync:status` | Core → Plugin | 推送状态反馈 |
+
+---
+
+## 设计原则
+
+1. **插件是唯一数据源** — 所有数据存于 Obsidian vault 的 `.md` 文件
+2. **Core 不存业务数据** — 只存设备 token，纯消息转发
+3. **极简协议** — 10 个 WS 消息类型 + 3 个 REST 接口
+4. **单用户本地** — 无需数据库、权限、多租户
+
+---
+
+## 文档
+
+| 文档 | 说明 |
+|------|------|
+| [系统设计方案](./Sideloom%20-%20多端协同工作台系统设计方案.md) | 架构概述、协议、组件 |
+| [doc/simplified-design.md](./doc/simplified-design.md) | 核心设计：模型、协议、存储 |
+| [doc/core-architecture.md](./doc/core-architecture.md) | Core 内部架构 |
+| [doc/implementation-roadmap.md](./doc/implementation-roadmap.md) | 实现路线图与验证链路 |
+| [doc/plugin-development.md](./doc/plugin-development.md) | 插件开发进度与变更记录 |
+| [doc/usage.md](./doc/usage.md) | 详细使用说明与故障排查 |
+
+---
+
+## 参与贡献
+
+1. Fork 本仓库
+2. 新建 `feat_xxx` 分支
+3. 提交代码
+4. 新建 Pull Request
+
+修改插件源码后需执行：
+
+```bash
+cd plugin && npm run build
+cp main.js manifest.json styles.css ../test-vault/.obsidian/plugins/sideloom/
+```
