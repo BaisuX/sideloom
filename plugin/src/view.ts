@@ -1,4 +1,4 @@
-import { ItemView, WorkspaceLeaf, Modal, Setting } from "obsidian";
+import { ItemView, WorkspaceLeaf, Modal, Notice, Setting } from "obsidian";
 import type SideloomPlugin from "./main";
 import { QuickActionConfig, resolveFileName } from "./settings";
 
@@ -359,6 +359,10 @@ export class DashboardView extends ItemView {
               <span class="sl-icon idea">💡</span>
               灵感
             </button>
+            <button class="sl-action-btn" data-action="push-note">
+              <span class="sl-icon push-note">📤</span>
+              推送笔记
+            </button>
           </div>
         </div>
 
@@ -609,6 +613,22 @@ export class DashboardView extends ItemView {
     }
   }
 
+  private async pushCurrentNote() {
+    const editor = this.app.workspace.activeEditor?.editor;
+    const file = this.app.workspace.activeEditor?.file;
+    if (!editor || !file) {
+      new Notice("Sideloom: 当前无打开的笔记");
+      return;
+    }
+    const content = editor.getValue();
+    if (!content.trim()) {
+      new Notice("Sideloom: 当前笔记无内容");
+      return;
+    }
+    this.plugin.sendNoteSync(file.name, content);
+    new Notice(`Sideloom: 已推送「${file.name}」`);
+  }
+
   private async createOrOpenFile(fileName: string) {
     const existing = this.app.vault.getAbstractFileByPath(fileName);
     if (!existing) {
@@ -694,6 +714,7 @@ export class DashboardView extends ItemView {
           case "daily-note": await this.openDailyNote(); break;
           case "new-file": await this.createFile("note"); break;
           case "capture-idea": await this.createFile("idea"); break;
+          case "push-note": await this.pushCurrentNote(); break;
         }
       });
     });

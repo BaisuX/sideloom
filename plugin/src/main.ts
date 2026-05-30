@@ -231,6 +231,14 @@ export default class SideloomPlugin extends Plugin {
     }));
   }
 
+  sendNoteSync(title: string, content: string) {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    this.ws.send(JSON.stringify({
+      type: "note:sync",
+      payload: { title, content },
+    }));
+  }
+
   sendThemeUpdate() {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     const isDark = document.body.classList.contains("theme-dark");

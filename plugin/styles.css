@@ -465,7 +465,7 @@
 /* ---- Quick Actions ---- */
 .sideloom-dashboard .sl-quick-actions {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 10px;
 }
 
@@ -515,6 +515,7 @@
 .sideloom-dashboard .sl-icon.daily { color: var(--interactive-accent); }
 .sideloom-dashboard .sl-icon.task  { color: var(--color-orange); }
 .sideloom-dashboard .sl-icon.idea  { color: var(--color-green); }
+.sideloom-dashboard .sl-icon.push-note { color: var(--color-cyan, #00bcd4); }
 
 /* ---- Device Status ---- */
 
