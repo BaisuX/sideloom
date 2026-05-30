@@ -6,7 +6,7 @@
 |------|------|
 | [simplified-design.md](./simplified-design.md) | **核心设计**：模型、协议、存储、交互流 |
 | [core-architecture.md](./core-architecture.md) | Core 架构：目录结构、数据模型、API、WebSocket 协议 |
-| [implementation-roadmap.md](./implementation-roadmap.md) | **实现路线图**：3 步已全部完成，含验证链路 |
+| [implementation-roadmap.md](./implementation-roadmap.md) | **实现路线图**：3 步已全部完成，高优先级改进已全部完成，含验证链路 |
 | [plugin-development.md](./plugin-development.md) | 插件开发进度、功能说明、变更记录 |
 | [usage.md](./usage.md) | **使用说明**：启动步骤、日常使用、故障排查 |
 

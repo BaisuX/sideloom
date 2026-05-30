@@ -48,6 +48,7 @@
 | P1 | 静默异常日志 | main.ts 3处 + view.ts 3处 console.error | ✅ |
 | P2 | 删除确认弹窗 | ConfirmDeleteModal，Obsidian Modal 风格 | ✅ |
 | P3 | 键盘导航 | tabindex/role/aria-label + Enter/Space/Delete/方向键 | ✅ |
+| P4 | 推送笔记到手机 | sendNoteSync + 快捷入口"推送笔记"按钮 + note:sync 消息 | ✅ |
 
 ---
 
@@ -85,6 +86,8 @@
 | D2 | 自动重连 | 指数退避 1s→2s→4s→…→30s，状态栏三态显示 | ✅ |
 | D3 | 过期数据标记 | 断线 >30s 半透明遮罩提示 | ✅ |
 | D4 | 响应式布局 | Tab/堆叠/跟随系统三种模式，768px 断点 | ✅ |
+| D5 | 接收笔记推送 | note:update 消息处理，渲染到"当前笔记" Tab | ✅ |
+| D6 | 番茄钟完成通知 | Notification API + 手机震动（Vibration API） | ✅ |
 
 ---
 
@@ -92,7 +95,7 @@
 
 | 功能 | 优先级 | 说明 |
 |------|--------|------|
-| 推送当前笔记内容到手机看板 | 中 | 插件端缺少推送笔记的触发逻辑，Display 端 UI 已就绪 |
+| PWA 支持 | 中 | manifest.json + Service Worker，"添加到主屏幕" |
 | 指定目标设备推送（多设备场景） | 低 | 插件 UI 需增加设备选择器 |
 | 拖拽排序待办事项 | 低 | 插件 Dashboard 拖拽重排 |
 
@@ -100,9 +103,6 @@
 
 | 类别 | 建议 | 优先级 |
 |------|------|--------|
-| 笔记推送 | 将当前打开的 Markdown 笔记正文推送到手机 | 高 |
-| 番茄钟通知 | 计时结束播放提示音 + 浏览器通知 | 中 |
-| PWA 支持 | manifest.json + Service Worker，"添加到主屏幕" | 中 |
 | 自动重连（插件） | Display 端已有，插件端可复用同样策略 | 低 |
 | 设备管理面板 | 插件中查看/移除已配对设备 | 低 |
 | 多任务列表订阅 | 同时同步多个任务文件到手机 | 低 |
@@ -124,10 +124,10 @@
 
 | 模块 | 源文件 | 代码行数 |
 |------|--------|----------|
-| Core | 6 个 `.ts` | ~470 |
-| Plugin | 3 个 `.ts` + 1 个 `.css` | ~1,340 |
-| Display | 8 个 `.ts`/`.tsx` + 3 个 `.css` | ~1,030 |
-| **总计** | **17 个源文件** | **~2,840** |
+| Core | 6 个 `.ts` | ~550 |
+| Plugin | 3 个 `.ts` + 1 个 `.css` | ~2,100 |
+| Display | 8 个 `.ts`/`.tsx` + 3 个 `.css` | ~1,250 |
+| **总计** | **17 个源文件** | **~3,900** |
 
 ---
 
@@ -144,6 +144,8 @@
  8. display npm run build → TypeScript 检查 + Vite 打包 → dist/ ✅
  9. Obsidian 切深色 → theme:update → Display 自动切换深色 ✅
 10. Display 设置菜单 → 手动切换浅色/深色/跟随 Obsidian ✅
+11. 插件 📤 按钮 → note:sync → Core 转发 → 手机 note:update → 笔记渲染 ✅
+12. 番茄钟归零 → Notification API + Vibration 震动通知 ✅
 ```
 
 ## WS 消息类型总览
@@ -153,6 +155,8 @@
 | `kanban:sync` | Producer → Core | 插件同步待办内容 |
 | `kanban:update` | Core → Display | 推送内容到手机 |
 | `kanban:ack` | Display → Core | 手机确认收到 |
+| `note:sync` | Producer → Core | 插件推送笔记内容 |
+| `note:update` | Core → Display | 推送笔记到手机 |
 | `theme:update` | Producer → Core → Display | Obsidian 主题变化同步 |
 | `device:online` | Core → Producer | 设备上线 |
 | `device:offline` | Core → Producer | 设备离线 |

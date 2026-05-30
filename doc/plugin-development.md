@@ -301,3 +301,4 @@ test-vault/
 | 2026-05-30 | 删除确认弹窗：ConfirmDeleteModal（Obsidian Modal API），取消/确认删除按钮 |
 | 2026-05-30 | 键盘导航：任务项 tabindex+role+aria-label，筛选按钮 role=tablist/tab，Enter/Space/Delete/方向键支持 |
 | 2026-05-30 | 构建说明更新：源码修改后必须同步产物到 test-vault |
+| 2026-05-30 | 推送笔记到手机：sendNoteSync + 快捷入口"推送笔记"按钮 + note:sync 消息 |
