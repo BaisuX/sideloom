@@ -54,7 +54,6 @@ function scheduleReconnect() {
     };
   }
 
-  reconnectDelay = Math.min(reconnectDelay * 2, 30000);
   reconnectTimer = setTimeout(attempt, reconnectDelay);
 }
 
