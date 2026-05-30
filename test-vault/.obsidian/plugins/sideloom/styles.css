@@ -252,6 +252,24 @@
   border-color: var(--interactive-accent);
 }
 
+.sideloom-dashboard .sl-archive-btn {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: 4px 12px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+  white-space: nowrap;
+  margin-left: auto;
+}
+.sideloom-dashboard .sl-archive-btn:hover {
+  color: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+}
+
 /* ---- File Selector ---- */
 .sideloom-dashboard .sl-file-select {
   background: var(--background-primary);
@@ -508,16 +526,16 @@
 
 /* ---- Quick Actions ---- */
 .sideloom-dashboard .sl-quick-actions {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  display: flex;
   gap: 10px;
 }
-
 .sideloom-dashboard .sl-action-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
+  flex: 1;
+  min-width: 0;
   padding: 20px 8px;
   background: var(--background-primary);
   border: 1px solid transparent;
@@ -649,7 +667,7 @@
 @media (max-width: 320px) {
   .sideloom-dashboard .sl-grid {
     grid-template-columns: 1fr;
-    gap: 10px;
+gap: 6px;
   }
   .sideloom-dashboard .sl-col-span-2,
   .sideloom-dashboard .sl-col-span-3 { grid-column: span 1; }
@@ -832,4 +850,45 @@
 .sl-device-remove:hover {
   color: var(--color-red);
   border-color: var(--color-red);
+}
+
+/* ---- QR Code ---- */
+.sideloom-dashboard .sl-qr-btn {
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s, border-color 0.15s;
+}
+.sideloom-dashboard .sl-qr-btn:hover {
+  background: var(--background-modifier-hover);
+  border-color: var(--interactive-accent);
+  color: var(--interactive-accent);
+}
+
+.sl-qr-modal { min-width: 260px; }
+.sl-qr-modal h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-normal);
+}
+.sl-qr-modal-img {
+  display: block;
+  width: 200px;
+  height: 200px;
+  margin: 0 auto 12px;
+  border-radius: 8px;
+}
+.sl-qr-modal-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+  margin: 0;
 }

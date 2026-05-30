@@ -1,6 +1,6 @@
 const TAG_LABEL: Record<string, string> = { work: "工作", life: "生活", study: "学习" };
 const PRIO_LABEL: Record<string, string> = { high: "高", medium: "中", low: "低" };
-const TASK_RE = /^- \[(.)\] (.+?)( \| priority:(high|medium|low))?( \| due:(\d{4}-\d{2}-\d{2}))?\s*$/;
+const TASK_RE = /^- \[(.)\] (.+?)( \| priority:(high|medium|low))?( \| due:(\d{4}-\d{2}-\d{2}))?( \| completed:\S+)?\s*$/;
 
 export interface TaskItem {
   id: string;

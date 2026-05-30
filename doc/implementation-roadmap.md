@@ -98,6 +98,12 @@
 | D7 | PWA 支持 | vite-plugin-pwa + manifest + Service Worker + 安装提示按钮 | ✅ |
 | D8 | 主题 CSS 变量 | 接收 theme:update colors，应用 Obsidian CSS 变量到 Display | ✅ |
 | D9 | 多任务列表订阅 | tasksMap 按 name 区分多个列表，Tab 切换渲染 | ✅ |
+| D10 | 推送笔记智能回退 | 无编辑器时弹出 NotePushModal 搜索选择任意 .md 文件推送 | ✅ |
+| D11 | Markdown 解析器重写 | 支持全级别标题/列表/代码块/引用/内联格式 | ✅ |
+| D12 | 番茄钟双向同步 | 图标按钮/设置弹窗/专注休息自动切换/自定义时长 | ✅ |
+| D13 | 双向任务同步 | 点击完成 → kanban:task-update → Core → Plugin → Obsidian | ✅ |
+| D14 | 扫码连接 | QRL 弹窗 + URL 自动配对 + BarcodeDetector 摄像头扫码 | ✅ |
+| D15 | 待办清单排序 | 默认/优先级/截止日期三种排序，持久化 | ✅ |
 
 ---
 

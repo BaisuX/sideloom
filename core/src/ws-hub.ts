@@ -145,6 +145,14 @@ function handleMessage(client: ClientInfo, msg: WSMessage) {
       break;
     }
 
+    case "kanban:task-update": {
+      broadcastToProducers({
+        type: "kanban:task-update",
+        payload: msg.payload,
+      });
+      break;
+    }
+
     default:
       // unknown message type, ignore
       break;

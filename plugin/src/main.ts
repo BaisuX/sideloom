@@ -192,6 +192,10 @@ export default class SideloomPlugin extends Plugin {
         }
         break;
       }
+      case "kanban:task-update": {
+        this.handleTaskUpdate(msg.payload);
+        break;
+      }
     }
   }
 
@@ -244,6 +248,14 @@ export default class SideloomPlugin extends Plugin {
       type: "note:sync",
       payload: { title, content },
     }));
+  }
+
+  async handleTaskUpdate(payload: { listName: string; label: string; done: boolean; completedAt?: string }) {
+    const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_SIDELOOM);
+    for (const leaf of leaves) {
+      const view = leaf.view as DashboardView;
+      view.applyTaskUpdate(payload);
+    }
   }
 
   pushAllTaskFiles() {

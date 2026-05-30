@@ -14,6 +14,7 @@ export interface SideloomSettings {
   taskOutputFolder: string;
   coreUrl: string;
   coreToken: string;
+  displayUrl: string;
 }
 
 export const DEFAULT_SETTINGS: SideloomSettings = {
@@ -35,6 +36,7 @@ export const DEFAULT_SETTINGS: SideloomSettings = {
   taskOutputFolder: "",
   coreUrl: "ws://localhost:30001/ws",
   coreToken: "",
+  displayUrl: "http://localhost:30002",
 };
 
 export function resolveFileName(format: string): string {
@@ -156,6 +158,19 @@ export class SideloomSettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.coreUrl)
           .onChange((value) => {
             this.plugin.settings.coreUrl = value.trim() || "ws://localhost:30001/ws";
+            this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(coreSection)
+      .setName("Display 地址")
+      .setDesc("Sideloom Display PWA 的部署地址，用于生成扫码配对 URL")
+      .addText((text) =>
+        text
+          .setPlaceholder("http://localhost:30002")
+          .setValue(this.plugin.settings.displayUrl)
+          .onChange((value) => {
+            this.plugin.settings.displayUrl = value.trim() || "http://localhost:30002";
             this.plugin.saveSettings();
           })
       );

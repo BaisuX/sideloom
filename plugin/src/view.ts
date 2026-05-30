@@ -1,4 +1,5 @@
 import { ItemView, WorkspaceLeaf, Modal, Notice, Setting, FuzzySuggestModal, App } from "obsidian";
+import QRCode from "qrcode";
 import type SideloomPlugin from "./main";
 import { QuickActionConfig, resolveFileName } from "./settings";
 
@@ -37,21 +38,22 @@ interface TaskItem {
   priority: "high" | "medium" | "low";
   due: string;
   done: boolean;
+  completedAt: string;
 }
 
 type FilterKey = "all" | "undone" | "today" | "tomorrow" | "week";
 type SortKey = "default" | "priority" | "due";
 
 const DEFAULT_TASKS: TaskItem[] = [
-  { id: "t1", label: "完成 Sideloom 插件原型设计", priority: "high", due: "2026-05-31", done: false },
-  { id: "t2", label: "Review 技术方案文档", priority: "high", due: "2026-05-28", done: true },
-  { id: "t3", label: "同步本周任务到手机端", priority: "medium", due: "2026-06-01", done: false },
-  { id: "t4", label: "整理灵感笔记分类标签", priority: "low", due: "2026-06-03", done: false },
+  { id: "t1", label: "完成 Sideloom 插件原型设计", priority: "high", due: "2026-05-31", done: false, completedAt: "" },
+  { id: "t2", label: "Review 技术方案文档", priority: "high", due: "2026-05-28", done: true, completedAt: "2026-05-28" },
+  { id: "t3", label: "同步本周任务到手机端", priority: "medium", due: "2026-06-01", done: false, completedAt: "" },
+  { id: "t4", label: "整理灵感笔记分类标签", priority: "low", due: "2026-06-03", done: false, completedAt: "" },
 ];
 
 let taskIdCounter = 10;
 
-const TASK_LINE_RE = /^- \[(.)\] (.+?)( \| priority:(high|medium|low))?( \| due:(\d{4}-\d{2}-\d{2}))?\s*$/;
+const TASK_LINE_RE = /^- \[(.)\] (.+?)( \| priority:(high|medium|low))?( \| due:(\d{4}-\d{2}-\d{2}))?( \| completed:(\d{4}-\d{2}-\d{2}))?\s*$/;
 
 export class DashboardView extends ItemView {
   private plugin: SideloomPlugin;
@@ -97,8 +99,7 @@ export class DashboardView extends ItemView {
 
     container.innerHTML = this.buildHTML();
 
-    this.updateTime();
-    this.clockInterval = window.setInterval(() => this.updateTime(), 1000);
+this.updateTime();
     this.attachListeners();
   }
 
@@ -191,6 +192,7 @@ export class DashboardView extends ItemView {
     const check = t.done ? "x" : " ";
     const meta = [`priority:${t.priority}`];
     if (t.due) meta.push(`due:${t.due}`);
+    if (t.done && t.completedAt) meta.push(`completed:${t.completedAt}`);
     return `- [${check}] ${t.label} | ${meta.join(" | ")}`;
   }
 
@@ -203,6 +205,7 @@ export class DashboardView extends ItemView {
       label: m[2].trim(),
       priority: (m[4] as TaskItem["priority"]) || "medium",
       due: m[6] || "",
+      completedAt: m[8] || "",
     };
   }
 
@@ -285,7 +288,7 @@ export class DashboardView extends ItemView {
     const keep: TaskItem[] = [];
 
     for (const t of this.tasks) {
-      if (t.done && (!t.due || t.due < cutoffStr)) {
+      if (t.done && t.completedAt && t.completedAt < cutoffStr) {
         toArchive.push(t);
       } else {
         keep.push(t);
@@ -440,6 +443,10 @@ export class DashboardView extends ItemView {
               <span class="sl-icon push-note" aria-hidden="true">📤</span>
               推送笔记
             </button>
+            <button class="sl-action-btn sl-qr-action-btn" id="sl-qr-btn" title="扫码连接手机端">
+              <span class="sl-icon qr" aria-hidden="true">📱</span>
+              扫码连接
+            </button>
           </div>
         </div>
 
@@ -447,9 +454,7 @@ export class DashboardView extends ItemView {
           <div class="sl-card-header">
             <span class="sl-card-title">待办清单</span>
             <div class="sl-card-header-right">
-              <button class="sl-push-btn" id="sl-push-btn" title="推送到手机">📲 推送</button>
-              <select class="sl-device-select" id="sl-device-select"><option value="">全部设备</option></select>
-              <button class="sl-push-btn sl-push-all-btn" id="sl-push-all-btn" title="推送全部清单">📲 全部</button>
+              <button class="sl-push-btn" id="sl-push-btn" title="推送全部清单到手机">📲 推送</button>
               <select class="sl-file-select" id="sl-file-select">${this.buildFileOptions()}</select>
               <button class="sl-new-list-btn" id="sl-new-list-btn" title="新建清单">+</button>
             </div>
@@ -467,13 +472,14 @@ export class DashboardView extends ItemView {
           </div>
 
           <div class="sl-filter-bar" role="tablist" aria-label="任务筛选">
-            <button class="sl-filter-btn${this.activeFilter === "all" ? " active" : ""}" data-filter="all" role="tab" aria-selected="${this.activeFilter === "all"}">全部 ${counts.all}</button>
-            <button class="sl-filter-btn${this.activeFilter === "undone" ? " active" : ""}" data-filter="undone" role="tab" aria-selected="${this.activeFilter === "undone"}">未完成 ${counts.undone}</button>
-            <button class="sl-filter-btn${this.activeFilter === "today" ? " active" : ""}" data-filter="today" role="tab" aria-selected="${this.activeFilter === "today"}">今天 ${counts.today}</button>
-            <button class="sl-filter-btn${this.activeFilter === "tomorrow" ? " active" : ""}" data-filter="tomorrow" role="tab" aria-selected="${this.activeFilter === "tomorrow"}">明天 ${counts.tomorrow}</button>
-            <button class="sl-filter-btn${this.activeFilter === "week" ? " active" : ""}" data-filter="week" role="tab" aria-selected="${this.activeFilter === "week"}">最近7天 ${counts.week}</button>
+            <button class="sl-filter-btn${this.activeFilter === "all" ? " active" : ""}" data-filter="all" role="tab" aria-selected="${this.activeFilter === "all"}">全部(${counts.all})</button>
+            <button class="sl-filter-btn${this.activeFilter === "undone" ? " active" : ""}" data-filter="undone" role="tab" aria-selected="${this.activeFilter === "undone"}">未完成(${counts.undone})</button>
+            <button class="sl-filter-btn${this.activeFilter === "today" ? " active" : ""}" data-filter="today" role="tab" aria-selected="${this.activeFilter === "today"}">今天(${counts.today})</button>
+            <button class="sl-filter-btn${this.activeFilter === "tomorrow" ? " active" : ""}" data-filter="tomorrow" role="tab" aria-selected="${this.activeFilter === "tomorrow"}">明天(${counts.tomorrow})</button>
+            <button class="sl-filter-btn${this.activeFilter === "week" ? " active" : ""}" data-filter="week" role="tab" aria-selected="${this.activeFilter === "week"}">最近7天(${counts.week})</button>
             <span class="sl-filter-sep"></span>
             <button class="sl-sort-btn" id="sl-sort-btn" title="切换排序">排序: ${sortLabel[this.activeSort]} ↕</button>
+            <button class="sl-archive-btn" id="sl-archive-btn" title="归档已完成任务">📦 归档</button>
           </div>
 
           <ul class="sl-task-list" id="sl-task-list">
@@ -533,9 +539,23 @@ export class DashboardView extends ItemView {
 
   // ---- Task Management ----
 
+  async applyTaskUpdate(payload: { listName: string; label: string; done: boolean; completedAt?: string }) {
+    const task = this.tasks.find((t) => t.label === payload.label);
+    if (!task) return;
+    if (task.done === payload.done) return;
+    task.done = payload.done;
+    task.completedAt = payload.done
+      ? (payload.completedAt || new Date().toISOString().slice(0, 10))
+      : "";
+    await this.saveTasksToFile();
+    if (task.done) await this.archiveOldTasks();
+    this.pushToCore();
+    this.refreshTaskList();
+  }
+
   private async addTask(label: string, priority: TaskItem["priority"], due: string) {
     const id = `t${taskIdCounter++}`;
-    this.tasks.push({ id, label, priority, due, done: false });
+    this.tasks.push({ id, label, priority, due, done: false, completedAt: "" });
     await this.saveTasksToFile();
     this.refreshTaskList();
     const input = this.contentEl.querySelector("#sl-task-input") as HTMLInputElement;
@@ -546,6 +566,11 @@ export class DashboardView extends ItemView {
     const task = this.tasks.find((t) => t.id === id);
     if (task) {
       task.done = !task.done;
+      if (task.done) {
+        task.completedAt = new Date().toISOString().slice(0, 10);
+      } else {
+        task.completedAt = "";
+      }
       await this.saveTasksToFile();
       if (task.done) await this.archiveOldTasks();
       this.refreshTaskList();
@@ -762,10 +787,8 @@ export class DashboardView extends ItemView {
       }).open();
     });
 
-    this.contentEl.querySelector("#sl-push-btn")?.addEventListener("click", () => {
-      const select = this.contentEl.querySelector("#sl-device-select") as HTMLSelectElement;
-      const targetDisplayId = select?.value || undefined;
-      this.pushToCore(targetDisplayId);
+    this.contentEl.querySelector("#sl-push-btn")?.addEventListener("click", async () => {
+      await this.pushAllFiles();
       const btn = this.contentEl.querySelector("#sl-push-btn") as HTMLElement;
       if (btn) {
         btn.textContent = "✅ 已推送";
@@ -777,21 +800,12 @@ export class DashboardView extends ItemView {
       }
     });
 
-    this.contentEl.querySelector("#sl-push-all-btn")?.addEventListener("click", async () => {
-      await this.pushAllFiles();
-      const btn = this.contentEl.querySelector("#sl-push-all-btn") as HTMLElement;
-      if (btn) {
-        btn.textContent = "✅ 全部已推送";
-        btn.classList.add("sl-pushed");
-        setTimeout(() => {
-          btn.textContent = "📲 全部";
-          btn.classList.remove("sl-pushed");
-        }, 1500);
-      }
-    });
-
     this.contentEl.querySelector("#sl-device-btn")?.addEventListener("click", () => {
       new DeviceManagerModal(this.app, this.plugin).open();
+    });
+
+    this.contentEl.querySelector("#sl-qr-btn")?.addEventListener("click", () => {
+      new QRModal(this.app, this.plugin).open();
     });
 
     this.contentEl.querySelector("#sl-sort-btn")?.addEventListener("click", () => {
@@ -802,6 +816,13 @@ export class DashboardView extends ItemView {
       const sortLabel: Record<SortKey, string> = { default: "默认", priority: "优先级", due: "截止日期" };
       const btn = this.contentEl.querySelector("#sl-sort-btn");
       if (btn) btn.textContent = `排序: ${sortLabel[this.activeSort]} ↕`;
+    });
+
+    this.contentEl.querySelector("#sl-archive-btn")?.addEventListener("click", async () => {
+      await this.archiveOldTasks();
+      this.refreshTaskList();
+      this.pushToCore();
+      new Notice("Sideloom: 已完成任务已归档");
     });
 
     this.contentEl.querySelectorAll(".sl-filter-btn").forEach((btn) => {
@@ -850,7 +871,7 @@ export class DashboardView extends ItemView {
       
       el.addEventListener("click", (e) => {
         const target = e.target as HTMLElement;
-        if (target.closest(".sl-task-delete") || target.closest(".sl-task-edit")) return;
+        if (target.closest(".sl-task-delete") || target.closest(".sl-task-edit") || target.closest(".sl-edit-priority") || target.closest(".sl-edit-due") || target.closest(".sl-edit-save") || target.closest(".sl-edit-cancel") || target.closest(".sl-edit-input")) return;
         if (target.closest(".sl-task-drag-handle")) return;
         const id = el.dataset.id;
         if (id) {
@@ -991,6 +1012,8 @@ export class DashboardView extends ItemView {
     el.setAttribute("x2", String(x));
     el.setAttribute("y2", String(y));
   }
+
+  // ---- QR Code ----
 
   // ---- Helpers ----
 
@@ -1144,6 +1167,56 @@ class DeviceManagerModal extends Modal {
       console.error("[Sideloom] View: 获取设备列表失败", e);
       listEl.empty();
       listEl.createEl("div", { text: "无法连接 Core", cls: "sl-device-error" });
+    }
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
+class QRModal extends Modal {
+  private plugin: SideloomPlugin;
+  private img!: HTMLImageElement;
+
+  constructor(app: App, plugin: SideloomPlugin) {
+    super(app);
+    this.plugin = plugin;
+  }
+
+  async onOpen() {
+    const { contentEl } = this;
+    contentEl.addClass("sl-qr-modal");
+    contentEl.createEl("h3", { text: "扫码连接手机端" });
+
+    this.img = contentEl.createEl("img", { cls: "sl-qr-modal-img" });
+    contentEl.createEl("p", {
+      text: "使用手机相机或 Sideloom Display 扫码即可自动配对",
+      cls: "sl-qr-modal-hint",
+    });
+
+    await this._loadQR();
+  }
+
+  private async _loadQR() {
+    if (!this.plugin.coreConnected) {
+      this.img.src = "";
+      return;
+    }
+
+    const baseUrl = this.plugin.settings.coreUrl.replace(/^ws/, "http").replace(/\/ws$/, "");
+    try {
+      const resp = await fetch(`${baseUrl}/api/pairing-code`);
+      if (!resp.ok) return;
+      const { code } = await resp.json();
+      const coreHost = this.plugin.settings.coreUrl
+        .replace(/^ws:\/\//, "")
+        .replace(/\/ws$/, "");
+      const qrUrl = `${this.plugin.settings.displayUrl}/?pair=1&core=${encodeURIComponent(coreHost)}&code=${code}`;
+      const dataUri = await QRCode.toDataURL(qrUrl, { width: 200, margin: 1, color: { dark: "#2e3338", light: "#fff" } });
+      this.img.src = dataUri;
+    } catch {
+      this.img.src = "";
     }
   }
 

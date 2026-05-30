@@ -143,14 +143,13 @@ export function DashboardPage() {
         const { content, name } = msg.payload as { name?: string; content?: string };
         const parsed = parseTasks(content || "");
 
-        if (parsed.length > 0) {
+if (parsed.length > 0) {
           setTasksMap((prev) => {
             const next = new Map(prev);
             next.set(name || "主清单", parsed);
             return next;
           });
-          setActiveList(name || "主清单");
-          } else if (content) {
+        } else if (content) {
           setNoteBlocks(parseMarkdown(content));
         } else {
           setNoteBlocks([]);
@@ -362,6 +361,32 @@ export function DashboardPage() {
 
   const activeTasks = tasksMap.get(activeList) || [];
   const doneCount = activeTasks.filter((t) => t.done).length;
+  const sortMode = (getStore().todoSortMode as string) || "default";
+
+  function sortedTasks(list: TaskItem[]): TaskItem[] {
+    if (sortMode === "default") return list;
+    if (sortMode === "priority") {
+      const order: Record<string, number> = { high: 0, medium: 1, low: 2 };
+      return [...list].sort((a, b) => (order[a.priority] ?? 1) - (order[b.priority] ?? 1));
+    }
+    if (sortMode === "due") {
+      return [...list].sort((a, b) => {
+        if (!a.due && !b.due) return 0;
+        if (!a.due) return 1;
+        if (!b.due) return -1;
+        return a.due.localeCompare(b.due);
+      });
+    }
+    return list;
+  }
+
+  function cycleSort() {
+    const order = ["default", "priority", "due"];
+    const next = order[(order.indexOf(sortMode) + 1) % order.length];
+    const store = getStore();
+    setStore({ ...store, todoSortMode: next });
+    window.dispatchEvent(new Event("storage"));
+  }
 
   function handPos(angle: number, len: number) {
     const rad = ((angle - 90) * Math.PI) / 180;
@@ -381,7 +406,6 @@ export function DashboardPage() {
             {isDemo ? "演示模式" : connected ? "已连接" : retryIn !== null ? `重连中 (${retryIn}s)` : "未连接 · 数据可能过期"}
           </span>
         </div>
-        <span className="status-time">{clockTime}</span>
       </div>
 
       {/* Content Grid */}
@@ -477,6 +501,9 @@ export function DashboardPage() {
           <div className="card-header">
             <span className="card-title">待办清单</span>
             <span className="card-badge">{activeTasks.length ? `${doneCount}/${activeTasks.length}` : "0"}</span>
+            <button className="btn todo-sort-btn" onClick={cycleSort} style={{ marginLeft: 6 }} aria-label="切换排序">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="12" height="12"><line x1="4" y1="6" x2="16" y2="6"/><line x1="4" y1="12" x2="12" y2="12"/><line x1="4" y1="18" x2="8" y2="18"/></svg>
+            </button>
           </div>
           {tasksMap.size > 1 && (
             <div className="todo-tabs">
@@ -489,7 +516,27 @@ export function DashboardPage() {
             {activeTasks.length === 0 ? (
               <div className="task-empty">等待 Obsidian 推送待办清单…</div>
             ) : (
-              activeTasks.map((t) => <TaskRow key={t.id} task={t} />)
+              sortedTasks(activeTasks).map((t) => <TaskRow key={t.id} task={t} onToggle={() => {
+                if (!isDemo && connected) {
+                  wsSend({
+                    type: "kanban:task-update",
+                    payload: {
+                      listName: activeList,
+                      label: t.label,
+                      done: !t.done,
+                      completedAt: new Date().toISOString().slice(0, 10),
+                    },
+                  });
+                }
+                setTasksMap((prev) => {
+                  const next = new Map(prev);
+                  const updated = (next.get(activeList) || []).map((item) =>
+                    item.id === t.id ? { ...item, done: !item.done } : item
+                  );
+                  next.set(activeList, updated);
+                  return next;
+                });
+              }} />)
             )}
           </div>
         </div>
@@ -592,9 +639,11 @@ export function DashboardPage() {
   );
 }
 
-function TaskRow({ task }: { task: TaskItem }) {
+function TaskRow({ task, onToggle }: { task: TaskItem; onToggle: () => void }) {
   return (
-    <div className={`task-item ${task.done ? "done" : ""}`} role="button" tabIndex={0} aria-label={`${task.done ? "已完成：" : ""}${task.label}`}>
+    <div className={`task-item ${task.done ? "done" : ""}`} role="button" tabIndex={0}
+      aria-label={`${task.done ? "已完成：" : ""}${task.label}`}
+      onClick={onToggle} onKeyDown={(e) => { if (e.key === "Enter") onToggle(); }}>
       <div className="task-check" aria-hidden="true">{task.done ? "✓" : ""}</div>
       <div className="task-body">
         <span className="task-label">{task.label}</span>
