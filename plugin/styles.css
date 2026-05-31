@@ -324,9 +324,10 @@
 }
 
 .sideloom-dashboard .sl-task-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: 16px 18px 1fr 84px 36px 24px 24px 24px;
+  align-items: center;
+  gap: 8px;
   padding: 8px 12px;
   border-radius: var(--radius-s);
   background: var(--background-primary);
@@ -344,8 +345,6 @@
   border-radius: 5px;
   border: 1.5px solid var(--background-modifier-border);
   background: transparent;
-  flex-shrink: 0;
-  margin-top: 1px;
   cursor: pointer;
   transition: background 0.2s, border-color 0.2s, color 0.2s;
   display: flex;
@@ -366,83 +365,79 @@
   color: var(--text-faint);
 }
 
-.sideloom-dashboard .sl-task-item.done .sl-task-meta {
+.sideloom-dashboard .sl-task-item.done .sl-task-due,
+.sideloom-dashboard .sl-task-item.done .sl-task-priority {
   opacity: 0.4;
 }
 
 .sideloom-dashboard .sl-task-label {
   transition: color 0.2s;
-  flex: 1;
   color: var(--text-normal);
   min-width: 0;
-}
-
-.sideloom-dashboard .sl-task-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sideloom-dashboard .sl-task-due {
   font-family: var(--font-monospace), monospace;
   font-size: 12px;
   color: var(--text-faint);
+  text-align: right;
+  white-space: nowrap;
 }
 
 .sideloom-dashboard .sl-task-priority {
   font-family: var(--font-monospace), monospace;
   font-size: 11px;
-  padding: 1px 8px;
+  padding: 1px 0;
   border-radius: 10px;
   font-weight: 500;
   letter-spacing: 0.02em;
   line-height: 1.6;
+  text-align: center;
 }
 
 .sideloom-dashboard .sl-task-priority.high   { background: color-mix(in srgb, var(--color-red) 20%, transparent); color: var(--color-red); }
 .sideloom-dashboard .sl-task-priority.medium { background: color-mix(in srgb, var(--color-orange) 20%, transparent); color: var(--color-orange); }
 .sideloom-dashboard .sl-task-priority.low    { background: color-mix(in srgb, var(--color-green) 20%, transparent); color: var(--color-green); }
 
-.sideloom-dashboard .sl-task-edit {
-  font-size: 12px;
-  color: var(--text-faint);
-  cursor: pointer;
-  flex-shrink: 0;
-  opacity: 0;
-  transition: opacity 0.2s;
-  line-height: 1.5;
-  padding: 0 3px;
-}
-
-.sideloom-dashboard .sl-task-item:hover .sl-task-edit { opacity: 1; }
-.sideloom-dashboard .sl-task-edit:hover { color: var(--interactive-accent); }
-
+.sideloom-dashboard .sl-task-edit,
+.sideloom-dashboard .sl-task-archive,
 .sideloom-dashboard .sl-task-delete {
   font-size: 12px;
   color: var(--text-faint);
   cursor: pointer;
-  flex-shrink: 0;
   opacity: 0;
-  transition: opacity 0.2s;
-  line-height: 1.5;
-  padding: 0 3px;
+  transition: opacity 0.2s, color 0.2s;
+  line-height: 1;
+  text-align: center;
+  user-select: none;
 }
 
+.sideloom-dashboard .sl-task-item:hover .sl-task-edit,
+.sideloom-dashboard .sl-task-item:hover .sl-task-archive,
 .sideloom-dashboard .sl-task-item:hover .sl-task-delete { opacity: 1; }
+
+.sideloom-dashboard .sl-task-edit:hover,
+.sideloom-dashboard .sl-task-archive:hover { color: var(--interactive-accent); }
 .sideloom-dashboard .sl-task-delete:hover { color: var(--color-red); }
+
+.sideloom-dashboard .sl-task-archive.sl-hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
 
 /* ---- Drag Handle ---- */
 .sideloom-dashboard .sl-task-drag-handle {
   font-size: 12px;
   color: var(--text-faint);
   cursor: grab;
-  flex-shrink: 0;
   opacity: 0;
   transition: opacity 0.2s;
   user-select: none;
-  line-height: 1.5;
-  padding: 0 2px;
+  line-height: 1;
+  text-align: center;
 }
 .sideloom-dashboard .sl-task-item:hover .sl-task-drag-handle { opacity: 0.5; }
 .sideloom-dashboard .sl-task-drag-handle:hover { opacity: 1; color: var(--text-muted); }
@@ -457,6 +452,7 @@
 
 /* ---- Inline Edit ---- */
 .sideloom-dashboard .sl-task-edit-form {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -582,6 +578,17 @@
 .sideloom-dashboard .sl-icon.task  { color: var(--color-orange); }
 .sideloom-dashboard .sl-icon.idea  { color: var(--color-green); }
 .sideloom-dashboard .sl-icon.push-note { color: var(--color-cyan, #00bcd4); }
+
+/* ---- Connection State on Action Button ---- */
+.sideloom-dashboard .sl-action-btn.sl-action-btn-warn {
+  border-color: color-mix(in srgb, var(--color-orange) 50%, transparent);
+  color: var(--color-orange);
+}
+.sideloom-dashboard .sl-action-btn.sl-action-btn-warn:hover {
+  background: color-mix(in srgb, var(--color-orange) 12%, transparent);
+  border-color: var(--color-orange);
+  color: var(--color-orange);
+}
 
 /* ---- Device Status ---- */
 
@@ -738,6 +745,25 @@ gap: 6px;
 .sideloom-dashboard .sl-action-btn:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: 2px;
+}
+
+/* ---- Connect Button ---- */
+.sideloom-dashboard .sl-connect-btn {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border: none;
+  border-radius: var(--radius-s);
+  padding: 2px 10px;
+  font-size: 11px;
+  font-family: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  margin-left: 4px;
+  transition: background 0.2s;
+  white-space: nowrap;
+}
+.sideloom-dashboard .sl-connect-btn:hover {
+  background: var(--interactive-accent-hover);
 }
 
 /* ---- Device Management Button ---- */

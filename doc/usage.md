@@ -57,7 +57,7 @@ npm run build
 cp main.js manifest.json styles.css ../test-vault/.obsidian/plugins/sideloom/
 ```
 
-用 Obsidian 打开 `test-vault/` 目录。插件自动连接到 Core（默认 `ws://localhost:30001/ws`）。
+用 Obsidian 打开 `test-vault/` 目录。插件启动时**自动尝试连接 Core 一次**（默认 `ws://localhost:30001/ws`），若 Core 未启动则不会重试，由用户手动连接。
 
 **插件设置**（Obsidian → 设置 → Sideloom）：
 - **Core 地址**：默认可不改，如果 Core 在其他电脑需填写 `192.168.x.x:30001/ws`
@@ -65,7 +65,8 @@ cp main.js manifest.json styles.css ../test-vault/.obsidian/plugins/sideloom/
 - 页面底部显示连接状态，可手动连接/断开
 
 **启动后效果**：
-- 插件启动时自动连接 Core 并注册为 producer
+- 插件启动时自动尝试连接 Core 并注册为 producer，失败不重试
+- 「扫码连接」按钮根据状态切换：未连接显示「连接 Core」/失败时「连接失败 重试」/已连接恢复「扫码连接」
 - 仪表盘快捷入口右侧显示 `● Core 已连接` 或手机名称
 - 每次修改待办（增/删/勾选/编辑）自动推送到手机
 

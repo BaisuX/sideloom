@@ -10,9 +10,7 @@ export default class SideloomPlugin extends Plugin {
   settings!: SideloomSettings;
   ws: WebSocket | null = null;
   coreConnected = false;
-  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-  private reconnectDelay = 1000;
-  private static readonly MAX_RECONNECT_DELAY = 30000;
+  connectionFailed = false;
   onlineDisplays: Map<string, string> = new Map();
   private themeObserver: MutationObserver | null = null;
 
@@ -43,7 +41,6 @@ export default class SideloomPlugin extends Plugin {
     observer.observe(document.body, { attributes: true, attributeFilter: ["class"] });
 
     this.app.workspace.onLayoutReady(() => {
-      this.activateView();
       if (this.settings.coreUrl) {
         this.connectCore();
       }
@@ -78,6 +75,8 @@ export default class SideloomPlugin extends Plugin {
     if (this.ws) {
       this.disconnectCore();
     }
+    this.connectionFailed = false;
+    this.refreshViewStatus();
 
     const url = this.settings.coreUrl || "ws://localhost:30001/ws";
 
@@ -89,6 +88,11 @@ export default class SideloomPlugin extends Plugin {
     this.doConnect(`${url}?token=${this.settings.coreToken}`);
   }
 
+  private markFailed() {
+    this.connectionFailed = true;
+    this.refreshViewStatus();
+  }
+
   private async registerToCore(wsBaseUrl: string) {
     const httpBase = wsBaseUrl.replace(/^ws/, "http").replace(/\/ws$/, "");
 
@@ -96,7 +100,7 @@ export default class SideloomPlugin extends Plugin {
       const codeResp = await fetch(`${httpBase}/api/pairing-code`);
       if (!codeResp.ok) {
         new Notice("Sideloom: 无法连接 Core，请确认 Core 已启动");
-        this.scheduleReconnect();
+        this.markFailed();
         return;
       }
       const { code } = await codeResp.json();
@@ -114,7 +118,7 @@ export default class SideloomPlugin extends Plugin {
       if (!pairResp.ok) {
         const err = await pairResp.json();
         new Notice(`Sideloom: 配对失败 - ${err.error}`);
-        this.scheduleReconnect();
+        this.markFailed();
         return;
       }
 
@@ -126,7 +130,7 @@ export default class SideloomPlugin extends Plugin {
     } catch (e) {
       console.error("[Sideloom] Plugin: 连接 Core 失败", e);
       new Notice("Sideloom: 无法连接 Core，请确认 Core 已启动");
-      this.scheduleReconnect();
+      this.markFailed();
     }
   }
 
@@ -136,13 +140,13 @@ export default class SideloomPlugin extends Plugin {
     } catch (e) {
       console.error("[Sideloom] Plugin: WebSocket 连接异常", e);
       new Notice("Sideloom: WebSocket 连接失败");
-      this.scheduleReconnect();
+      this.markFailed();
       return;
     }
 
     this.ws.onopen = () => {
-      this.reconnectDelay = 1000;
       this.coreConnected = true;
+      this.connectionFailed = false;
       this.refreshViewStatus();
       this.sendThemeUpdate();
       this.pushAllTaskFiles();
@@ -158,14 +162,19 @@ export default class SideloomPlugin extends Plugin {
     };
 
     this.ws.onclose = (event) => {
+      const wasConnected = this.coreConnected;
       this.coreConnected = false;
       this.ws = null;
-      this.refreshViewStatus();
       if (event.code === 4001) {
         this.settings.coreToken = "";
         this.saveSettings();
       }
-      this.scheduleReconnect();
+      if (!wasConnected) {
+        this.markFailed();
+      } else {
+        new Notice("Sideloom: 与 Core 的连接已断开");
+        this.markFailed();
+      }
     };
 
     this.ws.onerror = () => {
@@ -207,30 +216,14 @@ export default class SideloomPlugin extends Plugin {
   }
 
   disconnectCore() {
-    if (this.reconnectTimer) {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
-    this.reconnectDelay = 1000;
     if (this.ws) {
       this.ws.close();
       this.ws = null;
     }
     this.coreConnected = false;
+    this.connectionFailed = false;
     this.onlineDisplays.clear();
     this.refreshViewStatus();
-  }
-
-  private scheduleReconnect() {
-    if (this.reconnectTimer) return;
-    const delay = this.reconnectDelay;
-    this.reconnectDelay = Math.min(this.reconnectDelay * 2, SideloomPlugin.MAX_RECONNECT_DELAY);
-    this.reconnectTimer = setTimeout(() => {
-      this.reconnectTimer = null;
-      if (!this.ws && this.settings.coreUrl) {
-        this.connectCore();
-      }
-    }, delay);
   }
 
   private refreshViewStatus() {

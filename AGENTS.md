@@ -50,6 +50,14 @@ cd display && npm run build   # tsc -b && vite build
 
 Core WebSocket 使用 `?token=` query param 认证（非 header）。Display 和 Plugin 配对后获得 token 并存下，Core 重启后 token 不变。
 
+## Plugin 连接策略
+
+Plugin 启动时**自动尝试连接 Core 一次**，失败后**不重试**，由用户手动点击「连接 Core」按钮重新触发：
+
+- 状态字段：`coreConnected`、`connectionFailed`（`plugin/src/main.ts:12-13`）
+- 连接按钮复用「扫码连接」位置（`plugin/src/view.ts` 的 `#sl-qr-btn`），未连接时显示「连接 Core」/「连接失败 重试」，已连接时恢复为「扫码连接」
+- `onLayoutReady` 不再自动 `activateView()`，避免启用/禁用插件时关闭设置面板
+
 ## 消息协议
 
 10 个 WS 消息类型：`kanban:sync` / `kanban:update` / `kanban:task-update` / `kanban:ack` / `note:sync` / `note:update` / `theme:update` / `device:online` / `device:offline` / `sync:status`
@@ -63,6 +71,10 @@ Plugin 将任务写入 Obsidian vault 的 .md 文件，格式：
 - [x] 已完成任务 | priority:medium | due:2026-05-28 | completed:2026-05-28
 ```
 文件命名：`sideloom-tasks.md`（主清单）/ `sideloom-tasks-工作.md`（子清单）/ `xxx-archive.md`（归档）
+
+归档机制：
+- 已完成任务行尾出现 📦 按钮，点击立即归档单条
+- 加载清单时仍会自动归档「已完成且超 30 天」的任务作为兜底
 
 ## Display 架构要点
 

@@ -1,6 +1,6 @@
 import { ItemView, WorkspaceLeaf, Modal, Notice, Setting, FuzzySuggestModal, App } from "obsidian";
 import QRCode from "qrcode";
-import type SideloomPlugin from "./main";
+import SideloomPlugin from "./main";
 import { QuickActionConfig, resolveFileName } from "./settings";
 
 export const VIEW_TYPE_SIDELOOM = "sideloom-dashboard-view";
@@ -102,6 +102,7 @@ export class DashboardView extends ItemView {
 this.updateTime();
     this.clockInterval = window.setInterval(() => this.updateTime(), 1000);
     this.attachListeners();
+    this.updateDeviceStatus();
   }
 
   async onClose() {
@@ -115,12 +116,18 @@ this.updateTime();
   updateDeviceStatus() {
     const el = this.contentEl.querySelector("#sl-device-status-inline") as HTMLElement;
     const select = this.contentEl.querySelector("#sl-device-select") as HTMLSelectElement;
+    const qrBtn = this.contentEl.querySelector("#sl-qr-btn") as HTMLElement;
     if (!el) return;
 
     const connected = this.plugin.coreConnected;
 
+    this.updateConnectButton(qrBtn, connected);
+
     if (!connected) {
-      el.innerHTML = '<span class="sl-device-dot off"></span> 未连接';
+      const failed = this.plugin.connectionFailed;
+      el.innerHTML = failed
+        ? '<span class="sl-device-dot off"></span> 连接失败'
+        : '<span class="sl-device-dot off"></span> 未连接';
       el.className = "sl-device-inline sl-device-offline";
       if (select) {
         select.innerHTML = '<option value="">全部设备</option>';
@@ -158,6 +165,15 @@ this.updateTime();
         select.value = currentValue;
       }
     }
+  }
+
+  private updateConnectButton(btn: HTMLElement | null, connected: boolean) {
+    if (!btn) return;
+    const iconText = connected ? "📱" : (this.plugin.connectionFailed ? "⚠️" : "🔌");
+    const label = connected ? "扫码连接" : (this.plugin.connectionFailed ? "连接失败 重试" : "连接 Core");
+    btn.innerHTML = `<span class="sl-icon qr" aria-hidden="true">${iconText}</span>${label}`;
+    btn.setAttribute("title", connected ? "扫码连接手机端" : "连接 Core");
+    btn.classList.toggle("sl-action-btn-warn", !connected && this.plugin.connectionFailed);
   }
 
   // ---- File Management ----
@@ -299,7 +315,21 @@ this.updateTime();
     if (toArchive.length === 0) return;
 
     this.tasks = keep;
+    await this.appendToArchive(toArchive);
+    await this.saveTasksToFile();
+  }
 
+  private async archiveTask(id: string) {
+    const task = this.tasks.find((t) => t.id === id);
+    if (!task || !task.done) return;
+    this.tasks = this.tasks.filter((t) => t.id !== id);
+    await this.appendToArchive([task]);
+    await this.saveTasksToFile();
+    this.refreshTaskList();
+    new Notice(`Sideloom: 已归档「${task.label}」`);
+  }
+
+  private async appendToArchive(tasks: TaskItem[]) {
     const archivePath = this.currentFile.replace(/\.md$/, "-archive.md");
     let archiveLines: string[] = [];
     try {
@@ -311,12 +341,11 @@ this.updateTime();
       archiveLines = ["# Sideloom 待办清单 (归档)", ""];
     }
 
-    for (const t of toArchive) {
+    for (const t of tasks) {
       archiveLines.push(this.taskToMarkdown(t));
     }
 
     await this.app.vault.adapter.write(archivePath, archiveLines.join("\n") + "\n");
-    await this.saveTasksToFile();
   }
 
   // ---- Filter & Sort ----
@@ -480,7 +509,6 @@ this.updateTime();
             <button class="sl-filter-btn${this.activeFilter === "week" ? " active" : ""}" data-filter="week" role="tab" aria-selected="${this.activeFilter === "week"}">最近7天(${counts.week})</button>
             <span class="sl-filter-sep"></span>
             <button class="sl-sort-btn" id="sl-sort-btn" title="切换排序">排序: ${sortLabel[this.activeSort]} ↕</button>
-            <button class="sl-archive-btn" id="sl-archive-btn" title="归档已完成任务">📦 归档</button>
           </div>
 
           <ul class="sl-task-list" id="sl-task-list">
@@ -518,10 +546,9 @@ this.updateTime();
           <span class="sl-task-drag-handle" aria-hidden="true">⠿</span>
           <span class="sl-task-checkbox">✓</span>
           <span class="sl-task-label">${this.escapeHtml(t.label)}</span>
-          <span class="sl-task-meta">
-            <span class="sl-task-due">${t.due}</span>
-            <span class="sl-task-priority ${t.priority}">${this.priorityLabel(t.priority)}</span>
-          </span>
+          <span class="sl-task-due">${t.due}</span>
+          <span class="sl-task-priority ${t.priority}">${this.priorityLabel(t.priority)}</span>
+          <span class="sl-task-archive${t.done ? "" : " sl-hidden"}" data-archive="${t.id}" title="归档">📦</span>
           <span class="sl-task-edit" data-edit="${t.id}" title="编辑">✎</span>
           <span class="sl-task-delete" data-delete="${t.id}" title="删除">✕</span>
         </li>`
@@ -536,6 +563,7 @@ this.updateTime();
     container.empty();
     container.innerHTML = this.buildHTML();
     this.attachListeners();
+    this.updateDeviceStatus();
   }
 
   // ---- Task Management ----
@@ -806,7 +834,11 @@ this.updateTime();
     });
 
     this.contentEl.querySelector("#sl-qr-btn")?.addEventListener("click", () => {
-      new QRModal(this.app, this.plugin).open();
+      if (this.plugin.coreConnected) {
+        new QRModal(this.app, this.plugin).open();
+      } else {
+        this.plugin.connectCore();
+      }
     });
 
     this.contentEl.querySelector("#sl-sort-btn")?.addEventListener("click", () => {
@@ -817,13 +849,6 @@ this.updateTime();
       const sortLabel: Record<SortKey, string> = { default: "默认", priority: "优先级", due: "截止日期" };
       const btn = this.contentEl.querySelector("#sl-sort-btn");
       if (btn) btn.textContent = `排序: ${sortLabel[this.activeSort]} ↕`;
-    });
-
-    this.contentEl.querySelector("#sl-archive-btn")?.addEventListener("click", async () => {
-      await this.archiveOldTasks();
-      this.refreshTaskList();
-      this.pushToCore();
-      new Notice("Sideloom: 已完成任务已归档");
     });
 
     this.contentEl.querySelectorAll(".sl-filter-btn").forEach((btn) => {
@@ -872,7 +897,7 @@ this.updateTime();
       
       el.addEventListener("click", (e) => {
         const target = e.target as HTMLElement;
-        if (target.closest(".sl-task-delete") || target.closest(".sl-task-edit") || target.closest(".sl-edit-priority") || target.closest(".sl-edit-due") || target.closest(".sl-edit-save") || target.closest(".sl-edit-cancel") || target.closest(".sl-edit-input")) return;
+        if (target.closest(".sl-task-delete") || target.closest(".sl-task-edit") || target.closest(".sl-task-archive") || target.closest(".sl-edit-priority") || target.closest(".sl-edit-due") || target.closest(".sl-edit-save") || target.closest(".sl-edit-cancel") || target.closest(".sl-edit-input")) return;
         if (target.closest(".sl-task-drag-handle")) return;
         const id = el.dataset.id;
         if (id) {
@@ -942,6 +967,14 @@ this.updateTime();
         e.stopPropagation();
         const id = (del as HTMLElement).dataset.delete;
         if (id) new ConfirmDeleteModal(this.app, () => this.deleteTask(id)).open();
+      });
+    });
+
+    this.contentEl.querySelectorAll(".sl-task-archive").forEach((arc) => {
+      arc.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const id = (arc as HTMLElement).dataset.archive;
+        if (id) this.archiveTask(id);
       });
     });
 
