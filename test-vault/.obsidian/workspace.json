@@ -1,28 +1,14 @@
 {
   "main": {
-    "id": "5d29ca3c2c8bce6e",
+    "id": "3d2cc09b7c73f2b4",
     "type": "split",
     "children": [
       {
-        "id": "3689662472795909",
+        "id": "3c7069ba118aa634",
         "type": "tabs",
         "children": [
           {
-            "id": "284160b806c6f3a6",
-            "type": "leaf",
-            "state": {
-              "type": "markdown",
-              "state": {
-                "file": "NewAPI Docker 部署.md",
-                "mode": "source",
-                "source": false
-              },
-              "icon": "lucide-file",
-              "title": "NewAPI Docker 部署"
-            }
-          },
-          {
-            "id": "654b34ddf13aa28a",
+            "id": "81f7f0c567edf9b6",
             "type": "leaf",
             "state": {
               "type": "sideloom-dashboard-view",
@@ -31,22 +17,21 @@
               "title": "Sideloom"
             }
           }
-        ],
-        "currentTab": 1
+        ]
       }
     ],
     "direction": "vertical"
   },
   "left": {
-    "id": "56355c9da48a6231",
+    "id": "60930895ca8e1b98",
     "type": "split",
     "children": [
       {
-        "id": "a300e24cd2d402af",
+        "id": "5d8607c28caecceb",
         "type": "tabs",
         "children": [
           {
-            "id": "af673773df5be6d2",
+            "id": "13181d94f5e764a5",
             "type": "leaf",
             "state": {
               "type": "file-explorer",
@@ -59,7 +44,7 @@
             }
           },
           {
-            "id": "feb8701cec12755f",
+            "id": "467e680d8c81b5e1",
             "type": "leaf",
             "state": {
               "type": "search",
@@ -76,7 +61,7 @@
             }
           },
           {
-            "id": "6912e0a15ef253ec",
+            "id": "3b64587e540a9e53",
             "type": "leaf",
             "state": {
               "type": "bookmarks",
@@ -92,15 +77,15 @@
     "width": 300
   },
   "right": {
-    "id": "303437166685601f",
+    "id": "d09b1b2ffb44992a",
     "type": "split",
     "children": [
       {
-        "id": "147f88c90168dc59",
+        "id": "2f05c45331ea0bca",
         "type": "tabs",
         "children": [
           {
-            "id": "0cb20e6f4eba219e",
+            "id": "5e99af7f7c5c20ba",
             "type": "leaf",
             "state": {
               "type": "backlink",
@@ -118,7 +103,7 @@
             }
           },
           {
-            "id": "4f2d293a76627dd7",
+            "id": "bad2c9454a76ff41",
             "type": "leaf",
             "state": {
               "type": "outgoing-link",
@@ -131,7 +116,7 @@
             }
           },
           {
-            "id": "f827cd54a39f1cb2",
+            "id": "61defa72433323fc",
             "type": "leaf",
             "state": {
               "type": "tag",
@@ -146,7 +131,7 @@
             }
           },
           {
-            "id": "8df997b3c540fed1",
+            "id": "40db51016937c90f",
             "type": "leaf",
             "state": {
               "type": "all-properties",
@@ -160,26 +145,24 @@
             }
           },
           {
-            "id": "22cbe16097215996",
+            "id": "20bc04cbd8e8720e",
             "type": "leaf",
             "state": {
               "type": "outline",
               "state": {
-                "file": "NewAPI Docker 部署.md",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
               },
               "icon": "lucide-list",
-              "title": "NewAPI Docker 部署 的大纲"
+              "title": "大纲"
             }
           }
-        ],
-        "currentTab": 4
+        ]
       }
     ],
     "direction": "horizontal",
-    "width": 396.5
+    "width": 370.5
   },
   "left-ribbon": {
     "hiddenItems": {
@@ -193,33 +176,8 @@
       "sideloom:打开 Sideloom": false
     }
   },
-  "active": "654b34ddf13aa28a",
+  "active": "81f7f0c567edf9b6",
   "lastOpenFiles": [
-    "task/sideloom-tasks.md",
-    "NewAPI Docker 部署.md",
-    "daily/daily-20260530.md",
-    "daily/daily-template.md",
-    "task/sideloom-tasks-生活.md",
-    "task/sideloom-tasks-学习.md",
-    "sideloom-tasks-学习.md",
-    "sideloom-tasks.md",
-    "task/sideloom-tasks-工作.md",
-    "idea/idea-template.md",
-    "note/note-template.md",
-    "task",
-    "idea",
-    "note",
-    "daily",
-    "output/note-20260529.md",
-    "templates/note-template.md",
-    "output/daily-20260529.md",
-    "templates/idea-template.md",
-    "templates/daily-template.md",
-    "output",
-    "templates",
-    "sideloom-tasks-工作.md",
-    "task-20260529.md",
-    "idea-20260529.md",
-    "daily-20260529.md"
+    "task/sideloom-tasks-archive.md"
   ]
 }
