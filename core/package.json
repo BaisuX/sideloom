@@ -8,9 +8,10 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "build:bin": "npm run build:bin:linux && npm run build:bin:win",
+    "build:bin": "npm run build:bin:linux && npm run build:bin:win && npm run build:bin:mac",
     "build:bin:linux": "bun build --compile --minify --sourcemap=none --target=bun-linux-x64 src/index.ts --outfile dist-bin/sideloom-core-linux-x64",
-    "build:bin:win": "bun build --compile --minify --sourcemap=none --target=bun-windows-x64 src/index.ts --outfile dist-bin/sideloom-core-windows-x64.exe"
+    "build:bin:win": "bun build --compile --minify --sourcemap=none --target=bun-windows-x64 src/index.ts --outfile dist-bin/sideloom-core-windows-x64.exe",
+    "build:bin:mac": "bun build --compile --minify --sourcemap=none --target=bun-darwin-x64 src/index.ts --outfile dist-bin/sideloom-core-macos-x64 && bun build --compile --minify --sourcemap=none --target=bun-darwin-arm64 src/index.ts --outfile dist-bin/sideloom-core-macos-arm64"
   },
   "dependencies": {
     "ws": "^8.18.0"

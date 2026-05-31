@@ -161,11 +161,16 @@ interface SideloomSettings {
 - [x] 轮询 `/api/pairing-code` 等待 Core 启动完成再连接（10s 超时）
 - [x] 设置页订阅 launcher 状态变化自动刷新
 
-### Phase 2
+### Phase 2（已完成二进制构建，待发布）
 
-- 用 Bun 打包 Core 三平台二进制
-- 发布到 Release 页
-- 设置页加「下载 Core」跳转链接
+- [x] 用 Bun 打包 Core 四平台二进制（Linux/Windows/macOS Intel/macOS Apple Silicon）
+- [ ] 将四平台二进制 + 插件文件 + Display 产物打包 zip 发布到 Gitee + GitHub Release
+- [ ] 插件设置页加「下载 Core」跳转链接
+
+### Phase 3（可选）
+
+- 插件内嵌「自动下载 Core」按钮
+- 含平台检测、校验、chmod、签名验证
 
 ## Bun 打包验证（已实测）
 
@@ -173,10 +178,11 @@ interface SideloomSettings {
 
 ```bash
 cd core
-npm run build:bin           # 同时打 Linux + Windows
+npm run build:bin           # 一键打四平台
 # 或单独打包：
-npm run build:bin:linux     # 314ms
-npm run build:bin:win       # 47s（首次需下载交叉编译运行时，之后秒级）
+npm run build:bin:linux     # ~1s（已缓存）
+npm run build:bin:win       # ~48s（首次需下载交叉运行时，之后 ~1s）
+npm run build:bin:mac       # ~54s（首次需下载交叉运行时，之后 ~1s）
 ```
 
 产物在 `core/dist-bin/`（已加入 `.gitignore`）：
@@ -185,23 +191,16 @@ npm run build:bin:win       # 47s（首次需下载交叉编译运行时，之�
 |------|------|------|
 | Linux x64 | `sideloom-core-linux-x64` | 91MB |
 | Windows x64 | `sideloom-core-windows-x64.exe` | 94MB |
+| macOS Intel | `sideloom-core-macos-x64` | 66MB |
+| macOS Apple Silicon | `sideloom-core-macos-arm64` | 61MB |
 
-**体积说明**：Bun 静态链接整个 runtime，导致单文件 90MB+，`--minify --sourcemap=none` 几乎不影响体积。这是 Bun 的固有限制，可接受（用户只需一次下载）。
+**体积说明**：Bun 静态链接整个 runtime，导致单文件 60-94MB，`--minify --sourcemap=none` 几乎不影响体积。这是 Bun 的固有限制，可接受（用户只需一次下载）。
 
-**已验证**：
+**已验证**（Linux 二进制）：
 - HTTP `/api/pairing-code` 正常返回 JSON
 - HTTP `/api/clients` 正常列表
 - WebSocket 监听 `ws://0.0.0.0:30001/ws` 正常
 - 持久化数据 `~/.sideloom/clients.json` 与 tsx 版本完全兼容
 - 启动毫秒级，无需 Node.js 环境
 
-**发布流程（待实施）**：
-1. `npm run build:bin` 生成两个二进制
-2. 在 Gitee Release 创建 tag（如 `core-v1.0.0`），上传二进制
-3. 同步推到 GitHub 镜像 Release
-4. 在 README 加下载链接
-
-### Phase 3（可选）
-
-- 插件内嵌「自动下载 Core」按钮
-- 含平台检测、校验、chmod、签名验证
+**完整发布流程**：见 `doc/release-guide.md`。
