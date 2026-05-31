@@ -124,6 +124,7 @@ class FolderSuggestModal extends FuzzySuggestModal<string> {
 export class SideloomSettingTab extends PluginSettingTab {
   private plugin: SideloomPlugin;
   private unsubscribeLauncher: (() => void) | null = null;
+  private refreshTimer: number | null = null;
 
   constructor(app: App, plugin: SideloomPlugin) {
     super(app, plugin);
@@ -135,6 +136,20 @@ export class SideloomSettingTab extends PluginSettingTab {
       this.unsubscribeLauncher();
       this.unsubscribeLauncher = null;
     }
+    if (this.refreshTimer !== null) {
+      window.clearTimeout(this.refreshTimer);
+      this.refreshTimer = null;
+    }
+  }
+
+  private scheduleRefresh() {
+    if (this.refreshTimer !== null) return;
+    this.refreshTimer = window.setTimeout(() => {
+      this.refreshTimer = null;
+      if (this.plugin.settings.syncMode) {
+        this.display();
+      }
+    }, 300);
   }
 
   display(): void {
@@ -143,12 +158,9 @@ export class SideloomSettingTab extends PluginSettingTab {
       this.unsubscribeLauncher();
       this.unsubscribeLauncher = null;
     }
-    // 订阅 launcher 状态变化以自动刷新
+    // 订阅 launcher 状态变化以自动刷新（节流 300ms）
     this.unsubscribeLauncher = this.plugin.coreLauncher.onChange(() => {
-      // 节流：只在 syncMode 开启且当前 tab 可见时刷新
-      if (this.plugin.settings.syncMode) {
-        this.display();
-      }
+      this.scheduleRefresh();
     });
 
     const { containerEl } = this;

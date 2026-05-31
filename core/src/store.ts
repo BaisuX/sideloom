@@ -45,6 +45,10 @@ export function findClientById(data: StoreData, id: string): ClientInfo | undefi
 }
 
 export function addClient(data: StoreData, client: ClientInfo): void {
+  // 同 role+name 去重：保留新 client 但删除旧重复条目（用户重新配对时常见）
+  data.clients = data.clients.filter(
+    (c) => !(c.role === client.role && c.name === client.name)
+  );
   data.clients.push(client);
   saveStore(data);
 }
@@ -55,4 +59,32 @@ export function removeClient(data: StoreData, id: string): boolean {
   data.clients.splice(idx, 1);
   saveStore(data);
   return true;
+}
+
+export function updateLastOnline(data: StoreData, id: string): void {
+  const c = data.clients.find((x) => x.id === id);
+  if (c) {
+    c.lastOnlineAt = new Date().toISOString();
+    saveStore(data);
+  }
+}
+
+export function cleanupOfflineClients(
+  data: StoreData,
+  onlineIds: Set<string>,
+  olderThanDays: number | null
+): number {
+  const before = data.clients.length;
+  const cutoff = olderThanDays !== null ? Date.now() - olderThanDays * 86400_000 : null;
+
+  data.clients = data.clients.filter((c) => {
+    if (onlineIds.has(c.id)) return true; // 在线一律保留
+    if (cutoff === null) return false; // 清理所有离线
+    const ref = c.lastOnlineAt || c.pairedAt;
+    return new Date(ref).getTime() > cutoff; // 较新的离线保留
+  });
+
+  const removed = before - data.clients.length;
+  if (removed > 0) saveStore(data);
+  return removed;
 }

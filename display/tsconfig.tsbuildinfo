@@ -1,1 +1,1 @@
-{"root":["./src/main.tsx","./src/hooks/usewebsocket.ts","./src/pages/dashboardpage.tsx","./src/pages/pairingpage.tsx","./src/utils/index.ts","./src/utils/parse.ts","./src/utils/store.ts","./src/utils/time.ts","./vite-env.d.ts"],"version":"5.8.3"}
+{"root":["./src/main.tsx","./src/hooks/useWebSocket.ts","./src/pages/DashboardPage.tsx","./src/pages/PairingPage.tsx","./src/utils/device-info.ts","./src/utils/index.ts","./src/utils/network-scan.ts","./src/utils/parse.ts","./src/utils/store.ts","./src/utils/time.ts","./vite-env.d.ts"],"version":"5.8.3"}

@@ -14,3 +14,24 @@ export function setStore(obj: Record<string, unknown>) {
 export function clearStore() {
   localStorage.removeItem("sideloom");
 }
+
+/** 记录历史成功的 Core 地址（最近 5 个，去重） */
+export function rememberCoreAddress(address: string) {
+  if (!address) return;
+  const store = getStore();
+  const list = Array.isArray(store.knownCores) ? (store.knownCores as string[]) : [];
+  const filtered = list.filter((a) => a !== address);
+  filtered.unshift(address);
+  setStore({ ...store, knownCores: filtered.slice(0, 5) });
+}
+
+export function getKnownCoreAddresses(): string[] {
+  const store = getStore();
+  const list = Array.isArray(store.knownCores) ? (store.knownCores as string[]) : [];
+  // 兼容旧版本：把 baseUrl 也并入
+  if (store.baseUrl && typeof store.baseUrl === "string") {
+    const addr = store.baseUrl as string;
+    if (!list.includes(addr)) list.push(addr);
+  }
+  return list;
+}

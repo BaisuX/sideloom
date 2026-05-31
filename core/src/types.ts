@@ -4,6 +4,7 @@ export interface ClientInfo {
   role: "producer" | "display";
   token: string;
   pairedAt: string;
+  lastOnlineAt?: string;
 }
 
 export interface StoreData {

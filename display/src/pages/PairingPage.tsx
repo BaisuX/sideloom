@@ -1,26 +1,77 @@
 import { useState, useEffect, FormEvent, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import QrScanner from "qr-scanner";
 import { getStore, setStore } from "../utils";
+import { getKnownCoreAddresses, rememberCoreAddress } from "../utils/store";
+import { scanLocalCores, type ScanResult } from "../utils/network-scan";
+import { getDeviceDefaultName } from "../utils/device-info";
 import "./PairingPage.css";
 
 export function PairingPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const [pairingCode, setPairingCode] = useState("------");
   const [codeInput, setCodeInput] = useState("");
   const [urlInput, setUrlInput] = useState("");
-  const [nameInput, setNameInput] = useState("客厅手机");
+  const [nameInput, setNameInput] = useState(() => {
+    const stored = getStore().name;
+    return (typeof stored === "string" && stored) || getDeviceDefaultName();
+  });
   const [pairing, setPairing] = useState(false);
   const [errMsg, setErrMsg] = useState("");
   const [scanning, setScanning] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [scanResult, setScanResult] = useState<{ core: string; code: string } | null>(null);
+
+  // Core 地址候选列表（历史 + 扫描）
+  const [coreOptions, setCoreOptions] = useState<ScanResult[]>(() => {
+    return getKnownCoreAddresses().map((address) => ({
+      host: address.split(":")[0] || address,
+      port: parseInt(address.split(":")[1] || "30001", 10),
+      address,
+      source: "history" as const,
+    }));
+  });
+  const [networkScanning, setNetworkScanning] = useState(false);
+  const [scanProgress, setScanProgress] = useState("");
+  const scanAbortRef = useRef<AbortController | null>(null);
+
   const videoRef = useRef<HTMLVideoElement>(null);
+  const scannerRef = useRef<QrScanner | null>(null);
+
+  function playScanSound() {
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const tones = [
+        { freq: 880, start: 0, dur: 0.08 },
+        { freq: 1320, start: 0.1, dur: 0.12 },
+      ];
+      for (const t of tones) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = t.freq;
+        gain.gain.setValueAtTime(0, now + t.start);
+        gain.gain.linearRampToValueAtTime(0.3, now + t.start + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + t.start + t.dur);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now + t.start);
+        osc.stop(now + t.start + t.dur);
+      }
+      if (typeof navigator.vibrate === "function") {
+        navigator.vibrate(80);
+      }
+    } catch (e) {
+      console.warn("[Display] Pairing: 播放扫码音效失败", e);
+    }
+  }
 
   useEffect(() => {
     const store = getStore();
     if (store.baseUrl) setUrlInput(store.baseUrl as string);
-    if (store.name) setNameInput(store.name as string);
 
     let coreParam = searchParams.get("core");
     let codeParam = searchParams.get("code");
@@ -38,8 +89,6 @@ export function PairingPage() {
       setUrlInput(coreParam);
       setCodeInput(codeParam);
       autoPair(coreParam, codeParam);
-    } else {
-      autoDetect();
     }
   }, []);
 
@@ -67,25 +116,12 @@ export function PairingPage() {
 
       const { token } = await pairResp.json();
       setStore({ baseUrl: clean, name: nameInput.trim() || "手机", token, wsUrl: `${wsBase}?token=${token}` });
+      rememberCoreAddress(clean);
       navigate(`/dashboard?ws=${encodeURIComponent(`${wsBase}?token=${token}`)}`);
     } catch (e) {
       setErrMsg(e instanceof Error ? e.message : "扫码配对失败，请手动输入");
       setPairing(false);
       setShowForm(true);
-    }
-  }
-
-  async function autoDetect() {
-    for (const host of ["127.0.0.1", "localhost"]) {
-      try {
-        const resp = await fetch(`http://${host}:30001/api/pairing-code`);
-        if (resp.ok) {
-          const { code } = await resp.json();
-          setPairingCode(code);
-          if (!urlInput) setUrlInput(`${host}:30001`);
-          return;
-        }
-      } catch (e) { console.error("[Display] Pairing: 自动检测 Core 失败", e); }
     }
   }
 
@@ -117,7 +153,6 @@ export function PairingPage() {
       const codeResp = await fetch(`${httpBase}/api/pairing-code`);
       if (!codeResp.ok) throw new Error("无法连接 Core");
       const { code: expectedCode } = await codeResp.json();
-      setPairingCode(expectedCode);
 
       if (code !== expectedCode) {
         setErrMsg(`配对码错误，当前配对码: ${expectedCode}`);
@@ -138,6 +173,7 @@ export function PairingPage() {
 
       const { token } = await pairResp.json();
       setStore({ baseUrl: clean, name, token, wsUrl: `${wsBase}?token=${token}` });
+      rememberCoreAddress(clean);
       navigate(`/dashboard?ws=${encodeURIComponent(`${wsBase}?token=${token}`)}`);
     } catch (e) {
       setErrMsg(e instanceof Error ? e.message : "连接失败");
@@ -147,72 +183,144 @@ export function PairingPage() {
   }
 
   async function startCameraScan() {
-    if (!("BarcodeDetector" in window)) {
-      setErrMsg("此浏览器不支持摄像头扫码，请手动输入或使用系统相机扫码");
-      setShowForm(true);
-      return;
+    setErrMsg("");
+
+    // 检测设备是否有摄像头
+    try {
+      const hasCamera = await QrScanner.hasCamera();
+      if (!hasCamera) {
+        setErrMsg("当前设备未检测到摄像头，请使用手动输入");
+        setShowForm(true);
+        return;
+      }
+    } catch (e) {
+      console.error("[Display] Pairing: 检测摄像头失败", e);
     }
 
     setScanning(true);
-    setErrMsg("");
+
+    // 等待 video 元素渲染出来
+    await new Promise((r) => requestAnimationFrame(r));
+
+    const video = videoRef.current;
+    if (!video) {
+      setScanning(false);
+      return;
+    }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-        audio: false,
-      });
-
-      const video = videoRef.current;
-      if (!video) { stream.getTracks().forEach((t) => t.stop()); return; }
-      video.srcObject = stream;
-      await video.play();
-
-      const detector = new (window as any).BarcodeDetector({ formats: ["qr_code"] });
-      let stopped = false;
-
-      const scanLoop = async () => {
-        if (stopped || !video || video.readyState < 2) {
-          if (!stopped) requestAnimationFrame(scanLoop);
-          return;
-        }
-        try {
-          const barcodes = await detector.detect(video);
-          if (barcodes.length > 0 && !stopped) {
-            const url = new URL(barcodes[0].rawValue);
+      const scanner = new QrScanner(
+        video,
+        (result) => {
+          try {
+            const raw = result.data;
+            const url = new URL(raw);
             const core = url.searchParams.get("core");
             const code = url.searchParams.get("code");
             if (core && code) {
-              stopScan(stream);
-              setScanning(false);
-              setUrlInput(core);
-              setCodeInput(code);
-              autoPair(core, code);
-              return;
+              stopScan();
+              playScanSound();
+              setScanResult({ core, code });
             }
+          } catch (e) {
+            console.warn("[Display] Pairing: 二维码内容非有效配对 URL", e);
           }
-        } catch (e) { /* retry */ }
-        if (!stopped) requestAnimationFrame(scanLoop);
-      };
-      scanLoop();
+        },
+        {
+          highlightScanRegion: true,
+          highlightCodeOutline: true,
+          preferredCamera: "environment",
+          maxScansPerSecond: 5,
+        }
+      );
 
-      video.addEventListener("loadeddata", () => {
-        // ensure scan loop continues after video is ready
-      });
+      scannerRef.current = scanner;
+      await scanner.start();
     } catch (e) {
+      console.error("[Display] Pairing: 启动扫码失败", e);
       setScanning(false);
-      setErrMsg("无法打开摄像头，请检查权限设置");
+      const err = e as Error;
+      let hint = "无法打开摄像头";
+      if (err.name === "NotAllowedError") hint = "摄像头权限被拒绝，请在设置中允许";
+      else if (err.name === "NotFoundError") hint = "未找到可用摄像头";
+      else if (err.name === "NotReadableError") hint = "摄像头被其他应用占用";
+      else if (err.name === "OverconstrainedError") hint = "无可用的后置摄像头";
+      else if (err.message) hint = `摄像头错误：${err.message}`;
+      setErrMsg(hint);
       setShowForm(true);
     }
   }
 
-  function stopScan(stream: MediaStream) {
-    stream.getTracks().forEach((t) => t.stop());
-    const video = videoRef.current;
-    if (video) video.srcObject = null;
+  function stopScan() {
+    if (scannerRef.current) {
+      scannerRef.current.stop();
+      scannerRef.current.destroy();
+      scannerRef.current = null;
+    }
+    setScanning(false);
   }
+
+  useEffect(() => {
+    return () => {
+      if (scannerRef.current) {
+        scannerRef.current.destroy();
+        scannerRef.current = null;
+      }
+    };
+  }, []);
 
   function skipDemo() {
     navigate("/dashboard?demo=1");
+  }
+
+  async function startNetworkScan() {
+    if (networkScanning) {
+      scanAbortRef.current?.abort();
+      setNetworkScanning(false);
+      setScanProgress("");
+      return;
+    }
+    setNetworkScanning(true);
+    setScanProgress("准备扫描...");
+    const ctrl = new AbortController();
+    scanAbortRef.current = ctrl;
+    try {
+      const found = await scanLocalCores({
+        history: getKnownCoreAddresses(),
+        onProgress: (msg) => setScanProgress(msg),
+        signal: ctrl.signal,
+      });
+      // 合并去重，历史优先
+      const merged = [...coreOptions];
+      for (const r of found) {
+        if (!merged.find((m) => m.address === r.address)) {
+          merged.push(r);
+        }
+      }
+      setCoreOptions(merged);
+      if (found.length > 0 && !urlInput) {
+        setUrlInput(found[0].address);
+      }
+    } finally {
+      setNetworkScanning(false);
+      scanAbortRef.current = null;
+      setTimeout(() => setScanProgress(""), 2000);
+    }
+  }
+
+  function confirmScan() {
+    if (!scanResult) return;
+    const { core, code } = scanResult;
+    setScanResult(null);
+    setUrlInput(core);
+    setCodeInput(code);
+    autoPair(core, code);
+  }
+
+  function cancelScan() {
+    setScanResult(null);
+    // 返回扫码界面重新扫
+    startCameraScan();
   }
 
   return (
@@ -228,27 +336,33 @@ export function PairingPage() {
 
       {scanning ? (
         <div className="scan-container">
-          <video ref={videoRef} className="scan-video" playsInline autoPlay />
+          <video ref={videoRef} className="scan-video" playsInline autoPlay muted />
           <p className="scan-hint">将二维码放入框内自动识别</p>
-          <button className="btn" onClick={() => window.location.reload()}>取消</button>
+          <button className="btn" onClick={stopScan}>取消扫码</button>
         </div>
       ) : (
         <>
-          <div className="code-show">{pairingCode}</div>
-          <p className="code-label">Core 配对码（电脑终端查看）</p>
-
           <div className="pair-actions">
             <button className="btn accent scan-btn" onClick={startCameraScan}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
               扫码连接
             </button>
             <button className="btn" onClick={() => setShowForm((v) => !v)}>
-              {showForm ? "收起" : "手动输入"}
+              {showForm ? "收起手动输入" : "手动输入"}
             </button>
+            {!pairing && (
+              <button className="btn btn-demo" onClick={skipDemo}>
+                跳过配对 · 查看演示
+              </button>
+            )}
           </div>
 
           {showForm && (
             <form onSubmit={doPair} className="pair-form">
+              <div className="pair-form-hint">
+                <span className="pair-form-hint-icon" aria-hidden="true">💡</span>
+                <span>在 Obsidian → Sideloom 面板，点击「扫码连接」查看 Core 地址与配对码</span>
+              </div>
               <label>
                 <span>配对码</span>
                 <input
@@ -261,9 +375,42 @@ export function PairingPage() {
                   autoComplete="one-time-code"
                   spellCheck={false}
                 />
+                <small className="pair-form-tip">Obsidian 插件「扫码连接」弹窗中显示</small>
               </label>
               <label>
                 <span>Core 地址</span>
+                <div className="pair-core-input-row">
+                  {coreOptions.length > 0 ? (
+                    <select
+                      className="pair-core-select"
+                      value={coreOptions.find((o) => o.address === urlInput) ? urlInput : ""}
+                      onChange={(e) => {
+                        if (e.target.value === "__manual__") {
+                          setUrlInput("");
+                        } else {
+                          setUrlInput(e.target.value);
+                        }
+                      }}
+                    >
+                      <option value="">— 请选择或输入 —</option>
+                      {coreOptions.map((o) => (
+                        <option key={o.address} value={o.address}>
+                          {o.address} {o.source === "history" ? "· 历史" : "· 新发现"}
+                        </option>
+                      ))}
+                      <option value="__manual__">手动输入...</option>
+                    </select>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="pair-scan-btn"
+                    onClick={startNetworkScan}
+                    disabled={false}
+                    title={networkScanning ? "点击取消" : "扫描局域网"}
+                  >
+                    {networkScanning ? "✕" : "🔍"}
+                  </button>
+                </div>
                 <input
                   type="text"
                   value={urlInput}
@@ -272,6 +419,11 @@ export function PairingPage() {
                   autoComplete="url"
                   spellCheck={false}
                 />
+                <small className="pair-form-tip">
+                  {networkScanning
+                    ? scanProgress || "扫描中..."
+                    : scanProgress || "电脑局域网 IP + 端口（默认 30001），可点 🔍 自动扫描"}
+                </small>
               </label>
               <label>
                 <span>设备名称</span>
@@ -283,6 +435,7 @@ export function PairingPage() {
                   maxLength={20}
                   autoComplete="name"
                 />
+                <small className="pair-form-tip">已自动识别本机型号，可修改</small>
               </label>
               <button type="submit" className="btn accent btn-connect" disabled={pairing}>
                 {pairing ? "连接中…" : "连接 Core"}
@@ -294,10 +447,27 @@ export function PairingPage() {
 
       {errMsg && <div className="err" aria-live="polite">{errMsg}</div>}
 
-      {!scanning && !pairing && (
-        <button className="btn btn-demo" onClick={skipDemo}>
-          跳过配对 · 查看演示
-        </button>
+      {scanResult && (
+        <div className="scan-confirm-overlay" onClick={cancelScan}>
+          <div className="scan-confirm-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="scan-confirm-icon">✓</div>
+            <h3 className="scan-confirm-title">扫码成功</h3>
+            <div className="scan-confirm-info">
+              <div className="scan-confirm-row">
+                <span className="scan-confirm-label">Core 地址</span>
+                <span className="scan-confirm-value">{scanResult.core}</span>
+              </div>
+              <div className="scan-confirm-row">
+                <span className="scan-confirm-label">配对码</span>
+                <span className="scan-confirm-value scan-confirm-code">{scanResult.code}</span>
+              </div>
+            </div>
+            <div className="scan-confirm-actions">
+              <button className="btn" onClick={cancelScan}>重新扫描</button>
+              <button className="btn accent" onClick={confirmScan}>确认连接</button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

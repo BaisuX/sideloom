@@ -33,13 +33,17 @@ export class CoreLauncher {
   }
 
   private notify() {
-    for (const listener of this.listeners) {
-      try {
-        listener();
-      } catch (e) {
-        console.error("[Sideloom] CoreLauncher 监听器异常", e);
+    // 异步触发，避免同步调用链导致订阅者中 unsubscribe/subscribe 引发死循环
+    const snapshot = Array.from(this.listeners);
+    queueMicrotask(() => {
+      for (const listener of snapshot) {
+        try {
+          listener();
+        } catch (e) {
+          console.error("[Sideloom] CoreLauncher 监听器异常", e);
+        }
       }
-    }
+    });
   }
 
   private appendLog(line: string) {

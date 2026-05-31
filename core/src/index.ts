@@ -1,9 +1,9 @@
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { getConfig } from "./config";
-import { loadStore, addClient, removeClient, saveStore } from "./store";
+import { loadStore, addClient, removeClient, saveStore, cleanupOfflineClients } from "./store";
 import { validatePairingToken, regeneratePairingToken } from "./pairing";
-import { attachWSServer, getOnlineStatus } from "./ws-hub";
+import { attachWSServer, getOnlineStatus, getOnlineClientIds } from "./ws-hub";
 import type { ClientInfo, StoreData, RateLimitEntry } from "./types";
 
 const config = getConfig();
@@ -105,8 +105,32 @@ const server = createServer(async (req, res) => {
       role: c.role,
       online: online[c.id] ?? false,
       pairedAt: c.pairedAt,
+      lastOnlineAt: c.lastOnlineAt,
     }));
     json(res, 200, { clients: list });
+    return;
+  }
+
+  // POST /api/clients/cleanup  body: { olderThanDays?: number | null }
+  // olderThanDays === null → 清理所有离线设备
+  // olderThanDays === 数字 → 仅清理离线时间超过 N 天的设备
+  if (req.method === "POST" && url.pathname === "/api/clients/cleanup") {
+    const body = await readBody(req);
+    let parsed: { olderThanDays?: number | null } = {};
+    if (body) {
+      try {
+        parsed = JSON.parse(body);
+      } catch (e) {
+        console.error("[Core] HTTP: POST /api/clients/cleanup JSON 解析失败", e);
+        json(res, 400, { error: "Invalid JSON" });
+        return;
+      }
+    }
+    const olderThanDays =
+      typeof parsed.olderThanDays === "number" ? parsed.olderThanDays : null;
+    const removed = cleanupOfflineClients(store, getOnlineClientIds(), olderThanDays);
+    console.log(`[Core] 清理离线设备: ${removed} 个（olderThanDays=${olderThanDays}）`);
+    json(res, 200, { removed });
     return;
   }
 

@@ -11,14 +11,83 @@
 }
 .ptitle { font-size: 22px; font-weight: 700; color: var(--text-normal); margin-bottom: 6px; margin-block: 0; }
 .psub { font-size: 13px; color: var(--text-muted); margin-bottom: 28px; line-height: 1.5; text-align: center; }
-.code-show {
-  font-family: var(--font-mono); font-size: 36px; font-weight: 800;
-  letter-spacing: 8px; color: var(--accent); margin-bottom: 6px; min-height: 44px;
-}
-.code-label { font-size: 11px; color: var(--text-faint); margin-bottom: 24px; }
 
 .pair-form {
   width: 100%; max-width: 280px; display: flex; flex-direction: column; gap: 12px;
+}
+.pair-form-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-secondary));
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: var(--radius-s);
+  font-size: 12px;
+  color: var(--text-normal);
+  line-height: 1.45;
+}
+.pair-form-hint-icon {
+  flex-shrink: 0;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.pair-form-tip {
+  font-size: 11px;
+  color: var(--text-faint);
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+.pair-core-input-row {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+.pair-core-select {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-s);
+  font-size: 13px;
+  color: var(--text-normal);
+  background: var(--bg-secondary);
+  outline: none;
+  font-family: inherit;
+  transition: border-color 0.15s;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237c8391' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 32px;
+}
+.pair-core-select:focus {
+  border-color: var(--accent);
+  background-color: var(--bg);
+}
+.pair-scan-btn {
+  flex-shrink: 0;
+  width: 40px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg-secondary);
+  color: var(--text-muted);
+  font-size: 16px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pair-scan-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.pair-scan-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 .pair-form label { display: flex; flex-direction: column; gap: 4px; }
 .pair-form label span {
@@ -36,15 +105,34 @@
 .btn-connect { width: 100%; padding: 11px; font-size: 15px; margin-top: 4px; }
 .btn-connect:disabled { opacity: 0.5; }
 
-.btn-demo {
-  margin-top: 20px; font-size: 12px; padding: 6px 16px;
-  background: var(--bg-secondary); border: 1px solid var(--border); color: var(--text-muted);
-}
-
 .err { font-size: 12px; color: var(--red); margin-top: 10px; text-align: center; }
 
-.pair-actions { display: flex; gap: 8px; justify-content: center; margin-bottom: 16px; }
-.scan-btn { display: flex; align-items: center; gap: 6px; padding: 10px 20px; font-size: 14px; }
+.pair-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 280px;
+  margin-bottom: 16px;
+}
+.pair-actions .btn {
+  width: 100%;
+  padding: 12px 16px;
+  font-size: 15px;
+}
+.scan-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.btn-demo {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 13px;
+  padding: 10px 16px;
+}
 
 .scan-container {
   display: flex; flex-direction: column; align-items: center; gap: 12px;
@@ -56,3 +144,106 @@
   border: 2px solid var(--accent);
 }
 .scan-hint { font-size: 12px; color: var(--text-muted); text-align: center; }
+
+/* ---- Scan Confirm Modal ---- */
+.scan-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 20px;
+  animation: scan-overlay-in 0.18s ease-out;
+}
+@keyframes scan-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.scan-confirm-modal {
+  background: var(--bg);
+  border-radius: 16px;
+  padding: 24px 22px 20px;
+  width: 100%;
+  max-width: 320px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  animation: scan-modal-in 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes scan-modal-in {
+  from { opacity: 0; transform: scale(0.85) translateY(20px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.scan-confirm-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--green, #22c55e);
+  color: #fff;
+  font-size: 24px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 12px;
+  animation: scan-icon-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes scan-icon-pop {
+  0% { transform: scale(0); }
+  60% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+.scan-confirm-title {
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-normal);
+  margin: 0 0 16px;
+}
+.scan-confirm-info {
+  background: var(--bg-secondary);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+}
+.scan-confirm-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 0;
+}
+.scan-confirm-row + .scan-confirm-row {
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+  padding-top: 8px;
+}
+.scan-confirm-label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.scan-confirm-value {
+  font-size: 13px;
+  color: var(--text-normal);
+  font-weight: 500;
+  word-break: break-all;
+  text-align: right;
+  max-width: 70%;
+}
+.scan-confirm-code {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  font-weight: 700;
+}
+.scan-confirm-actions {
+  display: flex;
+  gap: 10px;
+}
+.scan-confirm-actions .btn {
+  flex: 1;
+  padding: 10px;
+  font-size: 14px;
+}

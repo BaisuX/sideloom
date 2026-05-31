@@ -3,7 +3,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import type { IncomingMessage } from "node:http";
 import type { Server } from "node:http";
 import type { ClientInfo, StoreData, WSMessage } from "./types";
-import { findClientByToken, findClientById } from "./store";
+import { findClientByToken, findClientById, updateLastOnline } from "./store";
 
 interface ConnectedClient {
   client: ClientInfo;
@@ -65,6 +65,8 @@ export function attachWSServer(server: Server, storeRef: StoreData) {
       } else {
         displays.delete(client.id);
       }
+
+      updateLastOnline(store, client.id);
 
       log(`${client.role} 离线: ${client.name} (${client.id})`);
 
@@ -211,4 +213,11 @@ export function getOnlineStatus() {
     }
   }
   return result;
+}
+
+export function getOnlineClientIds(): Set<string> {
+  const ids = new Set<string>();
+  for (const id of producers.keys()) ids.add(id);
+  for (const id of displays.keys()) ids.add(id);
+  return ids;
 }

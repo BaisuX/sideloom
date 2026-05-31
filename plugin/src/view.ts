@@ -1142,8 +1142,19 @@ class ConfirmDeleteModal extends Modal {
   }
 }
 
+interface DeviceItem {
+  id: string;
+  name: string;
+  role: string;
+  online: boolean;
+  pairedAt: string;
+  lastOnlineAt?: string;
+}
+
 class DeviceManagerModal extends Modal {
   private plugin: SideloomPlugin;
+  private listEl!: HTMLElement;
+  private cleanupBtn!: HTMLButtonElement;
 
   constructor(app: any, plugin: SideloomPlugin) {
     super(app);
@@ -1154,55 +1165,141 @@ class DeviceManagerModal extends Modal {
     const { contentEl } = this;
     contentEl.addClass("sl-device-modal");
     contentEl.createEl("h3", { text: "设备管理" });
-    contentEl.createEl("p", { text: "已配对设备列表", cls: "sl-device-modal-sub" });
 
-    const listEl = contentEl.createDiv({ cls: "sl-device-list" });
-    listEl.createEl("div", { text: "加载中...", cls: "sl-device-loading" });
+    const header = contentEl.createDiv({ cls: "sl-device-modal-header" });
+    header.createEl("p", { text: "已配对设备列表", cls: "sl-device-modal-sub" });
+    this.cleanupBtn = header.createEl("button", {
+      text: "🧹 清理离线设备",
+      cls: "sl-device-cleanup-btn",
+    });
+    this.cleanupBtn.addEventListener("click", () => this._cleanup());
 
-    const httpBase = (this.plugin.settings.coreUrl || "ws://localhost:30001/ws").replace(/^ws/, "http").replace(/\/ws$/, "");
+    this.listEl = contentEl.createDiv({ cls: "sl-device-list" });
+    await this._load();
+  }
+
+  private get _httpBase(): string {
+    return (this.plugin.settings.coreUrl || "ws://localhost:30001/ws")
+      .replace(/^ws/, "http")
+      .replace(/\/ws$/, "");
+  }
+
+  private async _load() {
+    this.listEl.empty();
+    this.listEl.createEl("div", { text: "加载中...", cls: "sl-device-loading" });
 
     try {
-      const resp = await fetch(`${httpBase}/api/clients`);
+      const resp = await fetch(`${this._httpBase}/api/clients`);
       if (!resp.ok) {
-        listEl.empty();
-        listEl.createEl("div", { text: "无法连接 Core", cls: "sl-device-error" });
+        this.listEl.empty();
+        this.listEl.createEl("div", { text: "无法连接 Core", cls: "sl-device-error" });
         return;
       }
-      const { clients } = await resp.json() as { clients: Array<{ id: string; name: string; role: string; online: boolean; pairedAt: string }> };
+      const { clients } = (await resp.json()) as { clients: DeviceItem[] };
+      this._render(clients);
+    } catch (e) {
+      console.error("[Sideloom] DeviceManagerModal: 获取设备列表失败", e);
+      this.listEl.empty();
+      this.listEl.createEl("div", { text: "无法连接 Core", cls: "sl-device-error" });
+    }
+  }
 
-      listEl.empty();
-      if (clients.length === 0) {
-        listEl.createEl("div", { text: "暂无已配对设备", cls: "sl-device-empty" });
-        return;
-      }
+  private _render(clients: DeviceItem[]) {
+    this.listEl.empty();
+    if (clients.length === 0) {
+      this.listEl.createEl("div", { text: "暂无已配对设备", cls: "sl-device-empty" });
+      this.cleanupBtn.disabled = true;
+      return;
+    }
 
-      for (const c of clients) {
-        const row = listEl.createDiv({ cls: "sl-device-row" });
-        row.createEl("span", { cls: `sl-device-row-dot ${c.online ? "on" : "off"}` });
-        row.createEl("span", { text: c.name, cls: "sl-device-row-name" });
-        row.createEl("span", { text: c.role, cls: "sl-device-row-role" });
-        row.createEl("span", { text: c.pairedAt?.slice(0, 10) || "", cls: "sl-device-row-date" });
+    // 在线在前，离线在后；同组按 lastOnlineAt/pairedAt 倒序
+    const sortByTime = (a: DeviceItem, b: DeviceItem) => {
+      const ta = new Date(a.lastOnlineAt || a.pairedAt).getTime();
+      const tb = new Date(b.lastOnlineAt || b.pairedAt).getTime();
+      return tb - ta;
+    };
+    const online = clients.filter((c) => c.online).sort(sortByTime);
+    const offline = clients.filter((c) => !c.online).sort(sortByTime);
 
-        const removeBtn = row.createEl("button", { text: "移除", cls: "sl-device-remove" });
-        removeBtn.addEventListener("click", async () => {
-          try {
-            const delResp = await fetch(`${httpBase}/api/clients/${c.id}`, { method: "DELETE" });
-            if (delResp.ok) {
-              row.remove();
-              new Notice(`Sideloom: 已移除设备「${c.name}」`);
-            } else {
-              new Notice("Sideloom: 移除设备失败");
-            }
-          } catch (e) {
-            console.error("[Sideloom] View: 移除设备失败", e);
+    this.cleanupBtn.disabled = offline.length === 0;
+
+    if (online.length > 0) {
+      this._renderGroup(`在线 (${online.length})`, online, "online");
+    }
+    if (offline.length > 0) {
+      this._renderGroup(`离线 (${offline.length})`, offline, "offline");
+    }
+  }
+
+  private _renderGroup(title: string, items: DeviceItem[], cls: string) {
+    const groupHeader = this.listEl.createDiv({ cls: `sl-device-group-header ${cls}` });
+    groupHeader.createEl("span", { text: title });
+
+    for (const c of items) {
+      const row = this.listEl.createDiv({ cls: "sl-device-row" });
+      row.createEl("span", { cls: `sl-device-row-dot ${c.online ? "on" : "off"}` });
+      row.createEl("span", { text: c.name, cls: "sl-device-row-name" });
+      row.createEl("span", { text: c.role, cls: "sl-device-row-role" });
+      row.createEl("span", {
+        text: this._formatTime(c),
+        cls: "sl-device-row-date",
+      });
+
+      const removeBtn = row.createEl("button", { text: "移除", cls: "sl-device-remove" });
+      removeBtn.addEventListener("click", async () => {
+        try {
+          const delResp = await fetch(`${this._httpBase}/api/clients/${c.id}`, {
+            method: "DELETE",
+          });
+          if (delResp.ok) {
+            new Notice(`Sideloom: 已移除「${c.name}」`);
+            await this._load();
+          } else {
             new Notice("Sideloom: 移除设备失败");
           }
-        });
+        } catch (e) {
+          console.error("[Sideloom] DeviceManagerModal: 移除失败", e);
+          new Notice("Sideloom: 移除设备失败");
+        }
+      });
+    }
+  }
+
+  private _formatTime(c: DeviceItem): string {
+    if (c.online) return "在线中";
+    const ref = c.lastOnlineAt || c.pairedAt;
+    if (!ref) return "";
+    const diffMs = Date.now() - new Date(ref).getTime();
+    const minutes = Math.floor(diffMs / 60000);
+    if (minutes < 1) return "刚刚";
+    if (minutes < 60) return `${minutes} 分钟前`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours} 小时前`;
+    const days = Math.floor(hours / 24);
+    if (days < 30) return `${days} 天前`;
+    return ref.slice(0, 10);
+  }
+
+  private async _cleanup() {
+    this.cleanupBtn.disabled = true;
+    try {
+      const resp = await fetch(`${this._httpBase}/api/clients/cleanup`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ olderThanDays: null }),
+      });
+      if (!resp.ok) {
+        new Notice("Sideloom: 清理失败");
+        return;
       }
+      const { removed } = await resp.json();
+      new Notice(`Sideloom: 已清理 ${removed} 个离线设备`);
+      await this._load();
     } catch (e) {
-      console.error("[Sideloom] View: 获取设备列表失败", e);
-      listEl.empty();
-      listEl.createEl("div", { text: "无法连接 Core", cls: "sl-device-error" });
+      console.error("[Sideloom] DeviceManagerModal: 清理失败", e);
+      new Notice("Sideloom: 清理失败");
+    } finally {
+      this.cleanupBtn.disabled = false;
     }
   }
 
@@ -1214,6 +1311,8 @@ class DeviceManagerModal extends Modal {
 class QRModal extends Modal {
   private plugin: SideloomPlugin;
   private img!: HTMLImageElement;
+  private codeEl!: HTMLElement;
+  private refreshBtn!: HTMLButtonElement;
 
   constructor(app: App, plugin: SideloomPlugin) {
     super(app);
@@ -1226,30 +1325,92 @@ class QRModal extends Modal {
     contentEl.createEl("h3", { text: "扫码连接手机端" });
 
     this.img = contentEl.createEl("img", { cls: "sl-qr-modal-img" });
+
+    const codeBox = contentEl.createDiv({ cls: "sl-pair-code-box" });
+    codeBox.createEl("span", { text: "配对码", cls: "sl-pair-code-label" });
+    this.codeEl = codeBox.createEl("div", { cls: "sl-pair-code", text: "------" });
+
+    this.refreshBtn = contentEl.createEl("button", {
+      text: "🔄 刷新配对码",
+      cls: "sl-pair-refresh-btn",
+    });
+    this.refreshBtn.addEventListener("click", () => this._regenerate());
+
     contentEl.createEl("p", {
-      text: "使用手机相机或 Sideloom Display 扫码即可自动配对",
+      text: "使用手机扫码或在 Display 中手动输入配对码",
       cls: "sl-qr-modal-hint",
     });
 
     await this._loadQR();
   }
 
+  private get _httpBase(): string {
+    return this.plugin.settings.coreUrl.replace(/^ws/, "http").replace(/\/ws$/, "");
+  }
+
   private async _loadQR() {
     if (!this.plugin.coreConnected) {
       this.img.src = "";
+      this.codeEl.textContent = "Core 未连接";
+      this.refreshBtn.disabled = true;
       return;
     }
 
-    const baseUrl = this.plugin.settings.coreUrl.replace(/^ws/, "http").replace(/\/ws$/, "");
     try {
-      const resp = await fetch(`${baseUrl}/api/pairing-code`);
-      if (!resp.ok) return;
+      const resp = await fetch(`${this._httpBase}/api/pairing-code`);
+      if (!resp.ok) {
+        this.codeEl.textContent = "获取失败";
+        return;
+      }
       const { code } = await resp.json();
-      const coreHost = this.plugin.settings.coreUrl
-        .replace(/^ws:\/\//, "")
-        .replace(/\/ws$/, "");
-      const qrUrl = `${this.plugin.settings.displayUrl}/?pair=1&core=${encodeURIComponent(coreHost)}&code=${code}`;
-      const dataUri = await QRCode.toDataURL(qrUrl, { width: 200, margin: 1, color: { dark: "#2e3338", light: "#fff" } });
+      this._renderCode(code);
+      await this._renderQR(code);
+    } catch (e) {
+      console.error("[Sideloom] QRModal: 获取配对码失败", e);
+      this.codeEl.textContent = "获取失败";
+    }
+  }
+
+  private async _regenerate() {
+    if (!this.plugin.coreConnected) return;
+    this.refreshBtn.disabled = true;
+    try {
+      const resp = await fetch(`${this._httpBase}/api/pairing-code/regenerate`, {
+        method: "POST",
+      });
+      if (!resp.ok) {
+        new Notice("Sideloom: 刷新配对码失败");
+        return;
+      }
+      const { code } = await resp.json();
+      this._renderCode(code);
+      await this._renderQR(code);
+      new Notice("Sideloom: 配对码已刷新");
+    } catch (e) {
+      console.error("[Sideloom] QRModal: 刷新配对码失败", e);
+      new Notice("Sideloom: 刷新配对码失败");
+    } finally {
+      this.refreshBtn.disabled = false;
+    }
+  }
+
+  private _renderCode(code: string) {
+    // 6 位数字按 3-3 分组显示
+    const formatted = code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code;
+    this.codeEl.textContent = formatted;
+  }
+
+  private async _renderQR(code: string) {
+    const coreHost = this.plugin.settings.coreUrl
+      .replace(/^ws:\/\//, "")
+      .replace(/\/ws$/, "");
+    const qrUrl = `${this.plugin.settings.displayUrl}/?pair=1&core=${encodeURIComponent(coreHost)}&code=${code}`;
+    try {
+      const dataUri = await QRCode.toDataURL(qrUrl, {
+        width: 200,
+        margin: 1,
+        color: { dark: "#2e3338", light: "#fff" },
+      });
       this.img.src = dataUri;
     } catch {
       this.img.src = "";
