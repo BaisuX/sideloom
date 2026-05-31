@@ -1,17 +1,15 @@
 // 设备默认名称推断
-// 优先级：APK 原生型号 → UA 解析 → 平台粗略名 → "我的设备"
+// 优先级：APK 原生型号 → UA 解析（设备 + 浏览器）→ 兜底
 
 function getPlus(): any {
   return typeof window !== "undefined" ? (window as any).plus : undefined;
 }
 
 /** 解析 User Agent 获取设备型号 */
-function parseUA(ua: string): string | null {
+function parseDevice(ua: string): string | null {
   // iPhone / iPad
-  const iphoneMatch = ua.match(/iPhone/i);
-  if (iphoneMatch) return "iPhone";
-  const ipadMatch = ua.match(/iPad/i);
-  if (ipadMatch) return "iPad";
+  if (/iPhone/i.test(ua)) return "iPhone";
+  if (/iPad/i.test(ua)) return "iPad";
 
   // Android: 形如 "Linux; Android 13; MI 10 Build/..."
   const androidMatch = ua.match(/Android[^;]*;\s*[^;]*;\s*([^;)/]+?)(?:\s+Build|[);])/i);
@@ -19,6 +17,8 @@ function parseUA(ua: string): string | null {
     const model = androidMatch[1].trim();
     if (model && model !== "K") return model;
   }
+  // Android 13+ 隐藏机型时兜底
+  if (/Android/i.test(ua)) return "Android";
 
   // 桌面平台
   if (/Macintosh/i.test(ua)) return "Mac";
@@ -28,14 +28,39 @@ function parseUA(ua: string): string | null {
   return null;
 }
 
+/** 解析 User Agent 获取浏览器名（顺序敏感，先专有后通用） */
+function parseBrowser(ua: string): string | null {
+  // 国内/嵌入式 WebView 优先
+  if (/MicroMessenger/i.test(ua)) return "微信";
+  if (/QQBrowser/i.test(ua)) return "QQ 浏览器";
+  if (/UCBrowser/i.test(ua)) return "UC";
+  if (/SamsungBrowser/i.test(ua)) return "Samsung";
+  if (/MiuiBrowser/i.test(ua)) return "小米浏览器";
+  if (/HuaweiBrowser/i.test(ua)) return "华为浏览器";
+
+  // Chromium 系
+  if (/Edg\//i.test(ua)) return "Edge";
+  if (/OPR\//i.test(ua) || /Opera/i.test(ua)) return "Opera";
+  if (/Vivaldi/i.test(ua)) return "Vivaldi";
+  if (/Brave/i.test(ua)) return "Brave";
+
+  // 主流浏览器
+  if (/Firefox\//i.test(ua)) return "Firefox";
+  if (/Chrome\//i.test(ua)) return "Chrome";
+  if (/Safari\//i.test(ua)) return "Safari";
+
+  return null;
+}
+
 /** 获取设备默认名称 */
 export function getDeviceDefaultName(): string {
-  // 1) APK 原生 API
+  // 1) APK 原生 API（直接返回真实设备型号，不附加浏览器）
   const plus = getPlus();
   if (plus?.device?.model) {
     try {
       const model = plus.device.model;
       const vendor = plus.device.vendor;
+      console.log("[Display] DeviceInfo: 使用 plus.device", { vendor, model });
       if (model && model.trim()) {
         if (vendor && vendor.trim() && !model.toLowerCase().includes(vendor.toLowerCase())) {
           return `${vendor} ${model}`;
@@ -47,12 +72,18 @@ export function getDeviceDefaultName(): string {
     }
   }
 
-  // 2) UA 解析
+  // 2) UA 解析：设备 + 浏览器
   if (typeof navigator !== "undefined" && navigator.userAgent) {
-    const fromUA = parseUA(navigator.userAgent);
-    if (fromUA) return fromUA;
+    const ua = navigator.userAgent;
+    const device = parseDevice(ua);
+    const browser = parseBrowser(ua);
+    console.log("[Display] DeviceInfo: UA 解析", { device, browser, ua });
+    if (device && browser) return `${device} · ${browser}`;
+    if (device) return device;
+    if (browser) return browser;
   }
 
   // 3) 兜底
+  console.log("[Display] DeviceInfo: 走到兜底");
   return "我的设备";
 }

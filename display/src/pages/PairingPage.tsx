@@ -14,8 +14,12 @@ export function PairingPage() {
   const [codeInput, setCodeInput] = useState("");
   const [urlInput, setUrlInput] = useState("");
   const [nameInput, setNameInput] = useState(() => {
-    const stored = getStore().name;
-    return (typeof stored === "string" && stored) || getDeviceDefaultName();
+    const detected = getDeviceDefaultName();
+    console.log("[Display] DeviceName 初始化", {
+      detected,
+      ua: typeof navigator !== "undefined" ? navigator.userAgent : "(no navigator)",
+    });
+    return detected;
   });
   const [pairing, setPairing] = useState(false);
   const [errMsg, setErrMsg] = useState("");
@@ -325,12 +329,7 @@ export function PairingPage() {
 
   return (
     <div className="pairing-screen">
-      <div className="plogo" aria-hidden="true">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
-          <line x1="12" y1="18" x2="12" y2="18.01"/>
-        </svg>
-      </div>
+      <img className="plogo" src="/icon.png" alt="Sideloom" />
       <h1 className="ptitle">Sideloom Display</h1>
       <p className="psub">连接电脑上的 Core 服务，<br />将本设备变成待办清单展示屏</p>
 
@@ -342,23 +341,32 @@ export function PairingPage() {
         </div>
       ) : (
         <>
-          <div className="pair-actions">
-            <button className="btn accent scan-btn" onClick={startCameraScan}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
-              扫码连接
-            </button>
-            <button className="btn" onClick={() => setShowForm((v) => !v)}>
-              {showForm ? "收起手动输入" : "手动输入"}
-            </button>
-            {!pairing && (
-              <button className="btn btn-demo" onClick={skipDemo}>
-                跳过配对 · 查看演示
+          {!showForm && (
+            <div className="pair-actions">
+              <button className="btn accent scan-btn" onClick={startCameraScan}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+                扫码连接
               </button>
-            )}
-          </div>
+              <button className="btn" onClick={() => setShowForm(true)}>
+                手动输入
+              </button>
+              {!pairing && (
+                <button className="btn btn-demo" onClick={skipDemo}>
+                  跳过配对 · 查看演示
+                </button>
+              )}
+            </div>
+          )}
 
           {showForm && (
             <form onSubmit={doPair} className="pair-form">
+              <button
+                type="button"
+                className="pair-form-back"
+                onClick={() => setShowForm(false)}
+              >
+                ← 返回
+              </button>
               <div className="pair-form-hint">
                 <span className="pair-form-hint-icon" aria-hidden="true">💡</span>
                 <span>在 Obsidian → Sideloom 面板，点击「扫码连接」查看 Core 地址与配对码</span>

@@ -4,16 +4,34 @@
   background: var(--bg);
 }
 .plogo {
-  width: 64px; height: 64px; border-radius: 18px;
-  background: linear-gradient(135deg, var(--accent), #a78bfa);
-  display: flex; align-items: center; justify-content: center;
-  color: #fff; margin-bottom: 20px;
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
+  margin-bottom: 20px;
+  object-fit: cover;
+  display: block;
+  box-shadow: 0 8px 24px rgba(99, 102, 241, 0.2);
 }
 .ptitle { font-size: 22px; font-weight: 700; color: var(--text-normal); margin-bottom: 6px; margin-block: 0; }
 .psub { font-size: 13px; color: var(--text-muted); margin-bottom: 28px; line-height: 1.5; text-align: center; }
 
 .pair-form {
   width: 100%; max-width: 280px; display: flex; flex-direction: column; gap: 12px;
+}
+.pair-form-back {
+  align-self: flex-start;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  padding: 4px 8px 4px 0;
+  margin-bottom: -4px;
+  transition: color 0.15s;
+}
+.pair-form-back:hover {
+  color: var(--accent);
 }
 .pair-form-hint {
   display: flex;

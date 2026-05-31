@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
+import useEmblaCarousel from "embla-carousel-react";
 import { useWebSocket, wsSend } from "../hooks/useWebSocket";
 import { parseTasks, parseMarkdown, PRIO_LABEL } from "../utils/parse";
 import { getDateInfo, formatPomo } from "../utils/time";
@@ -10,6 +11,32 @@ import "./DashboardPage.css";
 
 const POMO_FOCUS_DEFAULT = 25;
 const POMO_BREAK_DEFAULT = 5;
+
+type LayoutMode = "auto" | "portrait" | "landscape";
+type EffectiveLayout = "portrait" | "landscape";
+type PanelKey = "clock" | "notes" | "todos";
+const PANEL_ORDER: PanelKey[] = ["clock", "notes", "todos"];
+const PANEL_LABELS: Record<PanelKey, string> = { clock: "⏰ 时间", notes: "📝 笔记", todos: "📋 待办" };
+
+function getPlus(): any {
+  return typeof window !== "undefined" ? (window as any).plus : undefined;
+}
+
+function lockOrientation(mode: LayoutMode) {
+  const plus = getPlus();
+  if (!plus?.screen) return;
+  try {
+    if (mode === "portrait") {
+      plus.screen.lockOrientation("portrait-primary");
+    } else if (mode === "landscape") {
+      plus.screen.lockOrientation("landscape-primary");
+    } else {
+      plus.screen.unlockOrientation();
+    }
+  } catch (e) {
+    console.warn("[Display] 锁屏方向失败", e);
+  }
+}
 
 export function DashboardPage() {
   const [searchParams] = useSearchParams();
@@ -58,11 +85,32 @@ export function DashboardPage() {
     return (getStore().themeMode as "light" | "dark" | "follow") || "follow";
   });
 
-  const [layoutMode, setLayoutMode] = useState<"tab" | "stack" | "auto">(() => {
-    return (getStore().layoutMode as "tab" | "stack" | "auto") || "auto";
+  const [layoutMode, setLayoutMode] = useState<LayoutMode>(() => {
+    return (getStore().layoutMode as LayoutMode) || "auto";
   });
 
-  const [effectiveLayout, setEffectiveLayout] = useState<"tab" | "stack">("tab");
+  const [effectiveLayout, setEffectiveLayout] = useState<EffectiveLayout>("portrait");
+
+  const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true, skipSnaps: false });
+
+  // sync embla index ↔ mobilePanel
+  useEffect(() => {
+    if (!emblaApi) return;
+    const onSelect = () => {
+      const idx = emblaApi.selectedScrollSnap();
+      setMobilePanel(PANEL_ORDER[idx] || "clock");
+    };
+    emblaApi.on("select", onSelect);
+    return () => { emblaApi.off("select", onSelect); };
+  }, [emblaApi]);
+
+  const scrollToPanel = useCallback(
+    (key: PanelKey) => {
+      const idx = PANEL_ORDER.indexOf(key);
+      if (idx >= 0 && emblaApi) emblaApi.scrollTo(idx);
+    },
+    [emblaApi]
+  );
 
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [showInstall, setShowInstall] = useState(false);
@@ -89,14 +137,23 @@ export function DashboardPage() {
   useEffect(() => {
     if (layoutMode !== "auto") {
       setEffectiveLayout(layoutMode);
+      lockOrientation(layoutMode);
       return;
     }
+    // 解锁旋转（仅 APK 有效）
+    lockOrientation("auto");
     const mq = window.matchMedia("(orientation: portrait)");
-    const update = () => setEffectiveLayout(mq.matches ? "tab" : "stack");
+    const update = () => setEffectiveLayout(mq.matches ? "portrait" : "landscape");
     update();
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
   }, [layoutMode]);
+
+  useEffect(() => {
+    if (effectiveLayout === "portrait" && emblaApi) {
+      emblaApi.reInit();
+    }
+  }, [effectiveLayout, emblaApi]);
 
   // Apply theme to root
   useEffect(() => {
@@ -129,10 +186,11 @@ export function DashboardPage() {
     }
   }
 
-  function setLayout(mode: "tab" | "stack" | "auto") {
+  function setLayout(mode: LayoutMode) {
     setLayoutMode(mode);
     setStore({ ...getStore(), layoutMode: mode });
-    showToast(mode === "auto" ? "布局: 跟随系统" : mode === "tab" ? "布局: Tab 切换" : "布局: 垂直堆叠");
+    const names: Record<LayoutMode, string> = { auto: "跟随系统", portrait: "竖屏模式", landscape: "横屏模式" };
+    showToast(`布局: ${names[mode]}`);
   }
 
   // ---- WebSocket message handler ----
@@ -388,14 +446,6 @@ if (parsed.length > 0) {
     window.dispatchEvent(new Event("storage"));
   }
 
-  function handPos(angle: number, len: number) {
-    const rad = ((angle - 90) * Math.PI) / 180;
-    return { x: 32 + len * Math.cos(rad), y: 32 + len * Math.sin(rad) };
-  }
-  const hh = handPos(analogAngles.h, 16);
-  const mh = handPos(analogAngles.m, 22);
-  const sh = handPos(analogAngles.s, 24);
-
   return (
     <div className="dashboard" style={{ transform: `translate(${burnShift}px, ${burnShift}px)` }}>
       {/* Status Bar */}
@@ -410,136 +460,39 @@ if (parsed.length > 0) {
 
       {/* Content Grid */}
       <div className={`main-grid layout-${effectiveLayout}`}>
-        {/* Mobile Tab Bar */}
-        <div className="mobile-tab-bar">
-          <button className={`mobile-tab ${mobilePanel === "clock" ? "active" : ""}`} onClick={() => setMobilePanel("clock")}>⏰ 时间</button>
-          <button className={`mobile-tab ${mobilePanel === "notes" ? "active" : ""}`} onClick={() => setMobilePanel("notes")}>📝 笔记</button>
-          <button className={`mobile-tab ${mobilePanel === "todos" ? "active" : ""}`} onClick={() => setMobilePanel("todos")}>📋 待办</button>
-        </div>
+        {/* Portrait: embla carousel */}
+        {effectiveLayout === "portrait" ? (
+          <div className="embla" ref={emblaRef}>
+            <div className="embla__container">
+              <div className="embla__slide"><ClockPomoPanel pomoFocusMin={pomoFocusMin} pomoBreakMin={pomoBreakMin} pomoSeconds={pomoSeconds} pomoTotal={pomoTotal} pomoRunning={pomoRunning} pomoMode={pomoMode} pomoSetup={pomoSetup} analogAngles={analogAngles} clockTime={clockTime} clockSeconds={clockSeconds} dateSolar={dateSolar} dateLunar={dateLunar} pomoStart={pomoStart} pomoPause={pomoPause} pomoReset={pomoReset} pomoSaveSettings={(f,b) => pomoSaveSettings(f,b)} setPomoSetup={setPomoSetup} /></div>
+              <div className="embla__slide"><NotesPanel noteBlocks={noteBlocks} /></div>
+              <div className="embla__slide"><TodosPanel todos={activeTasks} doneCount={doneCount} sortMode={sortMode} cycleSort={cycleSort} tasksMap={tasksMap} activeList={activeList} setActiveList={setActiveList} isDemo={isDemo} connected={connected} setTasksMap={setTasksMap} /></div>
+            </div>
+          </div>
+        ) : null}
 
-        {/* Panel: Clock + Pomodoro */}
-        <div className={`col-left panel-clock ${effectiveLayout === "tab" && mobilePanel !== "clock" ? "panel-hidden" : ""}`}>
-          <div className="card clock-card">
-            <div className="clock-inner">
-              <svg width="46" height="46" viewBox="0 0 64 64" className="analog-svg">
-                <circle cx="32" cy="32" r="27" fill="none" stroke="#e2e4e9" strokeWidth="3" />
-                <line x1="32" y1="32" x2={hh.x} y2={hh.y} stroke="#2e3338" strokeWidth="2.2" strokeLinecap="round" />
-                <line x1="32" y1="32" x2={mh.x} y2={mh.y} stroke="#7c8391" strokeWidth="1.6" strokeLinecap="round" />
-                <line x1="32" y1="32" x2={sh.x} y2={sh.y} stroke="#ef4444" strokeWidth="0.8" strokeLinecap="round" />
-                <circle cx="32" cy="32" r="2" fill="#6c6cf0" />
-              </svg>
-              <div className="clock-digital-wrap">
-                <span className="clock-digital">{clockTime}<span className="clock-seconds">:{clockSeconds}</span></span>
-                <span className="clock-date">{dateSolar}</span>
-                <span className="clock-lunar">{dateLunar}</span>
-              </div>
-            </div>
-          </div>
-          <div className="card pomo-card">
-            <div className="pomo-body">
-              <svg width="46" height="46" viewBox="0 0 72 72" className="pomo-svg" role="img" aria-label={`番茄钟 ${formatPomo(pomoSeconds)}`}>
-                <circle cx="36" cy="36" r="27" fill="none" stroke="#e2e4e9" strokeWidth="5" />
-                <circle cx="36" cy="36" r="27" fill="none" stroke={pomoMode === "focus" ? "#ef4444" : "#22c55e"} strokeWidth="5"
-                  strokeDasharray="169.6"
-                  strokeDashoffset={169.6 * (1 - pomoSeconds / pomoTotal)}
-                  strokeLinecap="round" transform="rotate(-90 36 36)" />
-              </svg>
-              <span className="pomo-timer">{formatPomo(pomoSeconds)}</span>
-            </div>
-            <div className="pomo-info">
-              <span className="pomo-mode-tag">{pomoMode === "focus" ? "专注" : "休息"}</span>
-              <span className="pomo-duration">{pomoMode === "focus" ? pomoFocusMin : pomoBreakMin} 分钟</span>
-            </div>
-            <div className="pomo-actions">
-              {pomoRunning ? (
-                <button className="pomo-btn" onClick={pomoPause} aria-label="暂停">
-                  <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-                </button>
-              ) : (
-                <button className="pomo-btn accent" onClick={pomoStart} aria-label={pomoRef.current <= 0 ? "重新开始" : "开始"}>
-                  <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
-                </button>
-              )}
-              <button className="pomo-btn" onClick={pomoReset} aria-label="重置">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
-              </button>
-              <button className="pomo-btn" onClick={() => { if (!pomoRunning) setPomoSetup(true); }} aria-label="设置">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-              </button>
-            </div>
-          </div>
-        </div>
+        {/* Landscape: three-column stack */}
+        {effectiveLayout === "landscape" ? (
+          <>
+            <ClockPomoPanel pomoFocusMin={pomoFocusMin} pomoBreakMin={pomoBreakMin} pomoSeconds={pomoSeconds} pomoTotal={pomoTotal} pomoRunning={pomoRunning} pomoMode={pomoMode} pomoSetup={pomoSetup} analogAngles={analogAngles} clockTime={clockTime} clockSeconds={clockSeconds} dateSolar={dateSolar} dateLunar={dateLunar} pomoStart={pomoStart} pomoPause={pomoPause} pomoReset={pomoReset} pomoSaveSettings={(f,b) => pomoSaveSettings(f,b)} setPomoSetup={setPomoSetup} />
+            <NotesPanel noteBlocks={noteBlocks} />
+            <TodosPanel todos={activeTasks} doneCount={doneCount} sortMode={sortMode} cycleSort={cycleSort} tasksMap={tasksMap} activeList={activeList} setActiveList={setActiveList} isDemo={isDemo} connected={connected} setTasksMap={setTasksMap} />
+          </>
+        ) : null}
 
-        {/* Panel: Notes */}
-        <div className={`card kanban-card panel-notes ${effectiveLayout === "tab" && mobilePanel !== "notes" ? "panel-hidden" : ""}`}>
-          <div className="card-scroll">
-            <div className="note-view">
-              {noteBlocks.length === 0 ? (
-                <div className="task-empty">等待 Obsidian 推送笔记…</div>
-              ) : (
-                noteBlocks.map((b, i) => {
-                  if (b.type === "h1") return <h2 key={i} className="note-h1" dangerouslySetInnerHTML={{ __html: b.value }} />;
-                  if (b.type === "h2") return <h3 key={i} className="note-h2" dangerouslySetInnerHTML={{ __html: b.value }} />;
-                  if (b.type === "h3") return <h4 key={i} className="note-h3" dangerouslySetInnerHTML={{ __html: b.value }} />;
-                  if (b.type === "h4") return <h5 key={i} className="note-h4" dangerouslySetInnerHTML={{ __html: b.value }} />;
-                  if (b.type === "h5") return <h6 key={i} className="note-h5" dangerouslySetInnerHTML={{ __html: b.value }} />;
-                  if (b.type === "h6") return <h6 key={i} className="note-h6" dangerouslySetInnerHTML={{ __html: b.value }} />;
-                  if (b.type === "li") return <div key={i} className="note-li" dangerouslySetInnerHTML={{ __html: b.value }} />;
-                  if (b.type === "oli") return <div key={i} className="note-oli" dangerouslySetInnerHTML={{ __html: b.value }} />;
-                  if (b.type === "quote") return <blockquote key={i} className="note-quote" dangerouslySetInnerHTML={{ __html: b.value }} />;
-                  if (b.type === "code") return <pre key={i} className="note-code"><code>{(b.lines || []).join("\n")}</code></pre>;
-                  if (b.type === "hr") return <hr key={i} className="note-hr" />;
-                  return <div key={i} className="note-text" dangerouslySetInnerHTML={{ __html: b.value }} />;
-                })
-              )}
-            </div>
+        {/* Tab 圆点指示器 (仅竖屏) */}
+        {effectiveLayout === "portrait" && (
+          <div className="embla-dots">
+            {PANEL_ORDER.map((key) => (
+              <button
+                key={key}
+                className={`embla-dot ${mobilePanel === key ? "active" : ""}`}
+                onClick={() => scrollToPanel(key)}
+                aria-label={PANEL_LABELS[key]}
+              />
+            ))}
           </div>
-        </div>
-
-        {/* Panel: Todos */}
-        <div className={`card todo-card panel-todos ${effectiveLayout === "tab" && mobilePanel !== "todos" ? "panel-hidden" : ""}`}>
-          <div className="card-header">
-            <span className="card-title">待办清单</span>
-            <span className="card-badge">{activeTasks.length ? `${doneCount}/${activeTasks.length}` : "0"}</span>
-            <button className="btn todo-sort-btn" onClick={cycleSort} style={{ marginLeft: 6 }} aria-label="切换排序">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="12" height="12"><line x1="4" y1="6" x2="16" y2="6"/><line x1="4" y1="12" x2="12" y2="12"/><line x1="4" y1="18" x2="8" y2="18"/></svg>
-            </button>
-          </div>
-          {tasksMap.size > 1 && (
-            <div className="todo-tabs">
-              {Array.from(tasksMap.keys()).map((name) => (
-                <button key={name} className={`todo-tab ${name === activeList ? "active" : ""}`} onClick={() => setActiveList(name)}>{name}</button>
-              ))}
-            </div>
-          )}
-          <div className="card-scroll">
-            {activeTasks.length === 0 ? (
-              <div className="task-empty">等待 Obsidian 推送待办清单…</div>
-            ) : (
-              sortedTasks(activeTasks).map((t) => <TaskRow key={t.id} task={t} onToggle={() => {
-                if (!isDemo && connected) {
-                  wsSend({
-                    type: "kanban:task-update",
-                    payload: {
-                      listName: activeList,
-                      label: t.label,
-                      done: !t.done,
-                      completedAt: new Date().toISOString().slice(0, 10),
-                    },
-                  });
-                }
-                setTasksMap((prev) => {
-                  const next = new Map(prev);
-                  const updated = (next.get(activeList) || []).map((item) =>
-                    item.id === t.id ? { ...item, done: !item.done } : item
-                  );
-                  next.set(activeList, updated);
-                  return next;
-                });
-              }} />)
-            )}
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Dock */}
@@ -626,15 +579,198 @@ if (parsed.length > 0) {
             跟随系统
           </label>
           <label>
-            <input type="radio" name="layout" checked={layoutMode === "tab"} onChange={() => setLayout("tab")} />
-            Tab 切换
+            <input type="radio" name="layout" checked={layoutMode === "portrait"} onChange={() => setLayout("portrait")} />
+            竖屏模式
           </label>
           <label>
-            <input type="radio" name="layout" checked={layoutMode === "stack"} onChange={() => setLayout("stack")} />
-            垂直堆叠
+            <input type="radio" name="layout" checked={layoutMode === "landscape"} onChange={() => setLayout("landscape")} />
+            横屏模式
           </label>
         </div>
       )}
+    </div>
+  );
+}
+
+// ---- Sub-components (extracted from DashboardPage inline JSX) ----
+
+function ClockPomoPanel(props: {
+  pomoFocusMin: number; pomoBreakMin: number;
+  pomoSeconds: number; pomoTotal: number;
+  pomoRunning: boolean; pomoMode: "focus" | "break"; pomoSetup: boolean;
+  analogAngles: { h: number; m: number; s: number };
+  clockTime: string; clockSeconds: string; dateSolar: string; dateLunar: string;
+  pomoStart: () => void; pomoPause: () => void; pomoReset: () => void;
+  pomoSaveSettings: (f: number, b: number) => void;
+  setPomoSetup: (v: boolean) => void;
+}) {
+  const handPos = (angle: number, len: number) => {
+    const rad = ((angle - 90) * Math.PI) / 180;
+    return { x: 32 + len * Math.cos(rad), y: 32 + len * Math.sin(rad) };
+  };
+  const hh = handPos(props.analogAngles.h, 16);
+  const mh = handPos(props.analogAngles.m, 22);
+  const sh = handPos(props.analogAngles.s, 24);
+
+  return (
+    <div className="col-left panel-clock">
+      <div className="card clock-card">
+        <div className="clock-inner">
+          <svg width="46" height="46" viewBox="0 0 64 64" className="analog-svg">
+            <circle cx="32" cy="32" r="27" fill="none" stroke="#e2e4e9" strokeWidth="3" />
+            <line x1="32" y1="32" x2={hh.x} y2={hh.y} stroke="#2e3338" strokeWidth="2.2" strokeLinecap="round" />
+            <line x1="32" y1="32" x2={mh.x} y2={mh.y} stroke="#7c8391" strokeWidth="1.6" strokeLinecap="round" />
+            <line x1="32" y1="32" x2={sh.x} y2={sh.y} stroke="#ef4444" strokeWidth="0.8" strokeLinecap="round" />
+            <circle cx="32" cy="32" r="2" fill="#6c6cf0" />
+          </svg>
+          <div className="clock-digital-wrap">
+            <span className="clock-digital">{props.clockTime}<span className="clock-seconds">:{props.clockSeconds}</span></span>
+            <span className="clock-date">{props.dateSolar}</span>
+            <span className="clock-lunar">{props.dateLunar}</span>
+          </div>
+        </div>
+      </div>
+      <div className="card pomo-card">
+        <div className="pomo-body">
+          <svg width="46" height="46" viewBox="0 0 72 72" className="pomo-svg" role="img" aria-label={`番茄钟 ${formatPomo(props.pomoSeconds)}`}>
+            <circle cx="36" cy="36" r="27" fill="none" stroke="#e2e4e9" strokeWidth="5" />
+            <circle cx="36" cy="36" r="27" fill="none" stroke={props.pomoMode === "focus" ? "#ef4444" : "#22c55e"} strokeWidth="5"
+              strokeDasharray="169.6"
+              strokeDashoffset={169.6 * (1 - props.pomoSeconds / props.pomoTotal)}
+              strokeLinecap="round" transform="rotate(-90 36 36)" />
+          </svg>
+          <span className="pomo-timer">{formatPomo(props.pomoSeconds)}</span>
+        </div>
+        <div className="pomo-info">
+          <span className="pomo-mode-tag">{props.pomoMode === "focus" ? "专注" : "休息"}</span>
+          <span className="pomo-duration">{props.pomoMode === "focus" ? props.pomoFocusMin : props.pomoBreakMin} 分钟</span>
+        </div>
+        <div className="pomo-actions">
+          {props.pomoRunning ? (
+            <button className="pomo-btn" onClick={props.pomoPause} aria-label="暂停">
+              <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+            </button>
+          ) : (
+            <button className="pomo-btn accent" onClick={props.pomoStart} aria-label="开始">
+              <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+            </button>
+          )}
+          <button className="pomo-btn" onClick={props.pomoReset} aria-label="重置">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+          </button>
+          <button className="pomo-btn" onClick={() => { if (!props.pomoRunning) props.setPomoSetup(true); }} aria-label="设置">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NotesPanel({ noteBlocks }: { noteBlocks: NoteBlock[] }) {
+  return (
+    <div className="card kanban-card panel-notes">
+      <div className="card-scroll">
+        <div className="note-view">
+          {noteBlocks.length === 0 ? (
+            <div className="task-empty">等待 Obsidian 推送笔记…</div>
+          ) : (
+            noteBlocks.map((b, i) => {
+              if (b.type === "h1") return <h2 key={i} className="note-h1" dangerouslySetInnerHTML={{ __html: b.value }} />;
+              if (b.type === "h2") return <h3 key={i} className="note-h2" dangerouslySetInnerHTML={{ __html: b.value }} />;
+              if (b.type === "h3") return <h4 key={i} className="note-h3" dangerouslySetInnerHTML={{ __html: b.value }} />;
+              if (b.type === "h4") return <h5 key={i} className="note-h4" dangerouslySetInnerHTML={{ __html: b.value }} />;
+              if (b.type === "h5") return <h6 key={i} className="note-h5" dangerouslySetInnerHTML={{ __html: b.value }} />;
+              if (b.type === "h6") return <h6 key={i} className="note-h6" dangerouslySetInnerHTML={{ __html: b.value }} />;
+              if (b.type === "li") return <div key={i} className="note-li" dangerouslySetInnerHTML={{ __html: b.value }} />;
+              if (b.type === "oli") return <div key={i} className="note-oli" dangerouslySetInnerHTML={{ __html: b.value }} />;
+              if (b.type === "quote") return <blockquote key={i} className="note-quote" dangerouslySetInnerHTML={{ __html: b.value }} />;
+              if (b.type === "code") return <pre key={i} className="note-code"><code>{(b.lines || []).join("\n")}</code></pre>;
+              if (b.type === "hr") return <hr key={i} className="note-hr" />;
+              return <div key={i} className="note-text" dangerouslySetInnerHTML={{ __html: b.value }} />;
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TodosPanel(props: {
+  todos: TaskItem[];
+  doneCount: number;
+  sortMode: string;
+  cycleSort: () => void;
+  tasksMap: Map<string, TaskItem[]>;
+  activeList: string;
+  setActiveList: (v: string) => void;
+  isDemo: boolean;
+  connected: boolean;
+  setTasksMap: React.Dispatch<React.SetStateAction<Map<string, TaskItem[]>>>;
+}) {
+  const sorted = () => {
+    const list = props.todos;
+    if (props.sortMode === "default") return list;
+    if (props.sortMode === "priority") {
+      const order: Record<string, number> = { high: 0, medium: 1, low: 2 };
+      return [...list].sort((a, b) => (order[a.priority] ?? 1) - (order[b.priority] ?? 1));
+    }
+    if (props.sortMode === "due") {
+      return [...list].sort((a, b) => {
+        if (!a.due && !b.due) return 0;
+        if (!a.due) return 1;
+        if (!b.due) return -1;
+        return a.due.localeCompare(b.due);
+      });
+    }
+    return list;
+  };
+
+  return (
+    <div className="card todo-card panel-todos">
+      <div className="card-header">
+        <span className="card-title">待办清单</span>
+        <span className="card-badge">{props.todos.length ? `${props.doneCount}/${props.todos.length}` : "0"}</span>
+        <button className="btn todo-sort-btn" onClick={props.cycleSort} style={{ marginLeft: 6 }} aria-label="切换排序">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="12" height="12"><line x1="4" y1="6" x2="16" y2="6"/><line x1="4" y1="12" x2="12" y2="12"/><line x1="4" y1="18" x2="8" y2="18"/></svg>
+        </button>
+      </div>
+      {props.tasksMap.size > 1 && (
+        <div className="todo-tabs">
+          {Array.from(props.tasksMap.keys()).map((name) => (
+            <button key={name} className={`todo-tab ${name === props.activeList ? "active" : ""}`} onClick={() => props.setActiveList(name)}>{name}</button>
+          ))}
+        </div>
+      )}
+      <div className="card-scroll">
+        {props.todos.length === 0 ? (
+          <div className="task-empty">等待 Obsidian 推送待办清单…</div>
+        ) : (
+          sorted().map((t) => (
+            <TaskRow key={t.id} task={t} onToggle={() => {
+              if (!props.isDemo && props.connected) {
+                wsSend({
+                  type: "kanban:task-update",
+                  payload: {
+                    listName: props.activeList,
+                    label: t.label,
+                    done: !t.done,
+                    completedAt: new Date().toISOString().slice(0, 10),
+                  },
+                });
+              }
+              props.setTasksMap((prev) => {
+                const next = new Map(prev);
+                const updated = (next.get(props.activeList) || []).map((item) =>
+                  item.id === t.id ? { ...item, done: !item.done } : item
+                );
+                next.set(props.activeList, updated);
+                return next;
+              });
+            }} />
+          ))
+        )}
+      </div>
     </div>
   );
 }

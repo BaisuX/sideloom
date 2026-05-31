@@ -202,46 +202,89 @@
 }
 .mobile-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
-/* ---- Panel Visibility (Tab mode) ---- */
-.panel-hidden { display: none !important; }
+.mobile-tab-bar.hidden { display: none; }
+
+/* ---- Embla Carousel (竖屏模式) ---- */
+.embla { overflow: hidden; flex: 1; min-height: 0; }
+.embla__container { display: flex; height: 100%; }
+.embla__slide { flex: 0 0 100%; min-width: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+.embla__slide > .col-left {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.embla__slide > .col-left > .card { flex: 1 1 0; min-height: 0; justify-content: center; }
+/* 禁用嵌套 backdrop-filter，避免竖屏 transform 动画下文字模糊 */
+.embla__slide .card,
+.embla__slide .task-item,
+.embla__slide .btn {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.embla__slide .card { background: var(--bg-secondary); }
+.embla__slide .task-item { background: var(--bg-primary); }
+.embla__slide .card-scroll { -webkit-overflow-scrolling: touch; }
+.embla__slide > .col-left > .clock-card .clock-inner { gap: 16px; }
+.embla__slide > .col-left > .clock-card .analog-svg { width: 80px; height: 80px; }
+.embla__slide > .col-left > .clock-card .clock-digital { font-size: 42px; }
+.embla__slide > .col-left > .pomo-card .pomo-svg { width: 90px; height: 90px; }
+.embla__slide > .col-left > .pomo-card .pomo-timer { font-size: 28px; }
+.embla__slide > .col-left > .pomo-card .pomo-btn { width: 44px; height: 44px; }
+.embla__slide > .col-left > .pomo-card .pomo-btn svg { width: 20px; height: 20px; }
+.embla__slide > .card { flex: 1; min-height: 0; overflow: hidden; }
+.embla__slide .card-scroll { overflow-y: auto; flex: 1; min-height: 0; }
+
+.embla-dots {
+  display: flex; justify-content: center; gap: 8px; padding: 6px 0 4px; flex-shrink: 0;
+}
+.embla-dot {
+  width: 8px; height: 8px; border-radius: 50%; border: none;
+  background: var(--border); cursor: pointer; padding: 0;
+  transition: background 0.15s, transform 0.15s;
+}
+.embla-dot.active {
+  background: var(--accent); transform: scale(1.3);
+}
+
+/* ---- Layout: Portrait (竖屏) ---- */
+.main-grid.layout-portrait {
+  grid-template-columns: 1fr !important;
+  display: flex !important;
+  flex-direction: column;
+  overflow: hidden;
+  gap: 0;
+  padding: 0 12px 4px;
+}
+.main-grid.layout-portrait .card { padding: 10px 12px; }
+.main-grid.layout-portrait .clock-digital { font-size: 28px; }
+.main-grid.layout-portrait .task-label { font-size: 13px; }
+.main-grid.layout-portrait .task-meta { font-size: 10px; }
+.main-grid.layout-portrait .note-view { font-size: 13px; }
+.main-grid.layout-portrait .note-h1 { font-size: 16px; }
+.main-grid.layout-portrait .note-h2 { font-size: 14px; }
+.main-grid.layout-portrait .note-h3 { font-size: 14px; }
+.main-grid.layout-portrait .note-h4 { font-size: 12px; }
+.main-grid.layout-portrait .note-li { font-size: 12px; }
+.main-grid.layout-portrait .note-oli { font-size: 12px; }
+.main-grid.layout-portrait .note-code { font-size: 11px; }
+.main-grid.layout-portrait .note-text { font-size: 12px; }
+
+/* ---- Layout: Landscape (横屏) ---- */
+.main-grid.layout-landscape {
+  grid-template-columns: 1fr 1.15fr 1.8fr;
+  gap: 10px; padding: 6px 18px 8px; overflow: hidden; min-height: 0;
+}
+.main-grid.layout-landscape .embla { display: none; }
+.main-grid.layout-landscape .embla-dots { display: none; }
 
 /* ---- Responsive ---- */
 @media (max-width: 768px) {
-  .main-grid.layout-tab {
-    grid-template-columns: 1fr !important;
-    grid-template-rows: auto;
-    align-content: start;
-    overflow: hidden auto;
-  }
-  .main-grid.layout-tab .col-left { gap: 8px; overflow: hidden auto; }
-  .main-grid.layout-tab .clock-card { flex: none; min-height: auto; }
-  .main-grid.layout-tab .pomo-card { flex: none; min-height: auto; }
-  .main-grid.layout-tab .panel-hidden {
-    display: none !important;
-  }
-  .main-grid.layout-stack {
-    grid-template-columns: 1fr !important;
-    overflow-y: auto;
-  }
   .mobile-tab-bar { display: flex; }
   .status-bar { padding: 6px 12px 4px; }
-  .main-grid { padding: 4px 12px 6px; gap: 6px; }
   .dock-row { padding: 4px 12px 6px; gap: 8px; }
   .dock-btn { width: 38px; height: 38px; }
   .dock-btn svg { width: 18px; height: 18px; }
-  .clock-digital { font-size: 28px; }
-  .card { padding: 10px 12px; }
-  .card-title { font-size: 11px; }
-  .task-label { font-size: 13px; }
-  .task-meta { font-size: 10px; }
-  .note-view { font-size: 13px; }
-  .note-h1 { font-size: 16px; }
-  .note-h2 { font-size: 14px; }
-  .note-h3 { font-size: 14px; }
-  .note-h4 { font-size: 12px; }
-  .note-li { font-size: 12px; }
-  .note-oli { font-size: 12px; }
-  .note-code { font-size: 11px; }
-  .note-text { font-size: 12px; }
   .settings-menu { right: 8px; bottom: 48px; }
 }
