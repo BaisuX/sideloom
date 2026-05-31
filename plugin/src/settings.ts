@@ -7,11 +7,21 @@ export interface QuickActionConfig {
   fileNameFormat: string;
 }
 
+export interface CoreLaunchConfig {
+  mode: "manual" | "managed";
+  binaryPath: string;
+  autoStart: boolean;
+  keepAlive: boolean;
+}
+
 export interface SideloomSettings {
   dailyNote: QuickActionConfig;
   newNote: QuickActionConfig;
   idea: QuickActionConfig;
   taskOutputFolder: string;
+  modeSelected: boolean;
+  syncMode: boolean;
+  coreLaunch: CoreLaunchConfig;
   coreUrl: string;
   coreToken: string;
   displayUrl: string;
@@ -34,6 +44,14 @@ export const DEFAULT_SETTINGS: SideloomSettings = {
     fileNameFormat: "idea-{{date}}",
   },
   taskOutputFolder: "",
+  modeSelected: false,
+  syncMode: false,
+  coreLaunch: {
+    mode: "manual",
+    binaryPath: "",
+    autoStart: false,
+    keepAlive: false,
+  },
   coreUrl: "ws://localhost:30001/ws",
   coreToken: "",
   displayUrl: "http://localhost:30002",
@@ -105,13 +123,34 @@ class FolderSuggestModal extends FuzzySuggestModal<string> {
 
 export class SideloomSettingTab extends PluginSettingTab {
   private plugin: SideloomPlugin;
+  private unsubscribeLauncher: (() => void) | null = null;
 
   constructor(app: App, plugin: SideloomPlugin) {
     super(app, plugin);
     this.plugin = plugin;
   }
 
+  hide(): void {
+    if (this.unsubscribeLauncher) {
+      this.unsubscribeLauncher();
+      this.unsubscribeLauncher = null;
+    }
+  }
+
   display(): void {
+    // 先解绑旧订阅
+    if (this.unsubscribeLauncher) {
+      this.unsubscribeLauncher();
+      this.unsubscribeLauncher = null;
+    }
+    // 订阅 launcher 状态变化以自动刷新
+    this.unsubscribeLauncher = this.plugin.coreLauncher.onChange(() => {
+      // 节流：只在 syncMode 开启且当前 tab 可见时刷新
+      if (this.plugin.settings.syncMode) {
+        this.display();
+      }
+    });
+
     const { containerEl } = this;
     containerEl.empty();
 
@@ -146,6 +185,150 @@ export class SideloomSettingTab extends PluginSettingTab {
         })
       );
 
+    this.buildModeSection(containerEl);
+
+    if (this.plugin.settings.syncMode) {
+      this.buildCoreLaunchSection(containerEl);
+      this.buildCoreConnectSection(containerEl);
+    }
+  }
+
+  private buildModeSection(containerEl: HTMLElement) {
+    const section = containerEl.createDiv("sl-setting-section");
+    section.createEl("h4", { text: "使用模式", cls: "sl-setting-heading" });
+
+    new Setting(section)
+      .setName("协同模式")
+      .setDesc("开启后可推送待办/笔记到手机端 Display，需要 Core 后端。关闭则仅在 Obsidian 内使用。")
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.syncMode).onChange(async (value) => {
+          this.plugin.settings.syncMode = value;
+          this.plugin.settings.modeSelected = true;
+          await this.plugin.saveSettings();
+          this.plugin.onModeChanged();
+          this.display();
+        })
+      );
+  }
+
+  private buildCoreLaunchSection(containerEl: HTMLElement) {
+    const section = containerEl.createDiv("sl-setting-section");
+    section.createEl("h4", { text: "Core 启动", cls: "sl-setting-heading" });
+
+    const launch = this.plugin.settings.coreLaunch;
+    const launcher = this.plugin.coreLauncher;
+    const supported = launcher.isSupported();
+
+    new Setting(section)
+      .setName("启动方式")
+      .setDesc("手动：自行通过命令行启动 Core；插件管理：由插件 spawn 一个 Core 可执行文件。")
+      .addDropdown((dd) =>
+        dd
+          .addOption("manual", "手动启动")
+          .addOption("managed", "插件管理")
+          .setValue(launch.mode)
+          .onChange(async (value) => {
+            launch.mode = value as "manual" | "managed";
+            await this.plugin.saveSettings();
+            this.display();
+          })
+      );
+
+    if (launch.mode === "managed") {
+      if (!supported) {
+        section.createEl("p", {
+          text: "⚠️ 当前平台（移动端）不支持插件启动 Core。请在桌面端使用或切换到「手动启动」。",
+          attr: { style: "color: var(--color-orange); font-size: 12px; margin: 8px 0;" },
+        });
+      }
+
+      new Setting(section)
+        .setName("Core 可执行文件")
+        .setDesc("Core 二进制路径（绝对路径）。可在项目 Release 页下载对应平台二进制。")
+        .addText((text) =>
+          text
+            .setPlaceholder("/path/to/sideloom-core")
+            .setValue(launch.binaryPath)
+            .onChange(async (value) => {
+              launch.binaryPath = value.trim();
+              await this.plugin.saveSettings();
+            })
+        );
+
+      new Setting(section)
+        .setName("加载时自动启动")
+        .setDesc("插件加载（启用协同模式且 Obsidian 启动）时自动 spawn Core 进程。")
+        .addToggle((toggle) =>
+          toggle.setValue(launch.autoStart).onChange(async (value) => {
+            launch.autoStart = value;
+            await this.plugin.saveSettings();
+          })
+        );
+
+      new Setting(section)
+        .setName("退出时保持运行")
+        .setDesc("Obsidian 关闭或插件禁用时不杀掉 Core 进程（默认 kill）。")
+        .addToggle((toggle) =>
+          toggle.setValue(launch.keepAlive).onChange(async (value) => {
+            launch.keepAlive = value;
+            await this.plugin.saveSettings();
+          })
+        );
+
+      const status = launcher.getStatus();
+      const pid = launcher.getPid();
+      const statusLabel: Record<string, string> = {
+        stopped: "已停止",
+        starting: "启动中...",
+        running: `运行中 (PID ${pid})`,
+        failed: "启动失败",
+      };
+      const statusColor: Record<string, string> = {
+        stopped: "var(--text-muted)",
+        starting: "var(--color-orange)",
+        running: "var(--color-green)",
+        failed: "var(--color-red)",
+      };
+      section.createEl("p", {
+        text: `Core 状态: ${statusLabel[status]}`,
+        attr: { style: `color: ${statusColor[status]}; font-size: 12px; margin: 8px 0;` },
+      });
+
+      const btnRow = new Setting(section);
+      if (launcher.isRunning()) {
+        btnRow.addButton((btn) =>
+          btn.setButtonText("停止 Core").setWarning().onClick(() => {
+            launcher.stop();
+            setTimeout(() => this.display(), 300);
+          })
+        );
+      } else {
+        btnRow.addButton((btn) =>
+          btn
+            .setButtonText("启动 Core")
+            .setCta()
+            .setDisabled(!supported || !launch.binaryPath)
+            .onClick(async () => {
+              await launcher.start(launch.binaryPath);
+              setTimeout(() => this.display(), 500);
+            })
+        );
+      }
+
+      const logs = launcher.getLogs();
+      if (logs.length > 0) {
+        const logBox = section.createEl("pre", {
+          attr: {
+            style:
+              "background: var(--background-secondary); padding: 8px; border-radius: 4px; max-height: 160px; overflow: auto; font-size: 11px; margin-top: 8px;",
+          },
+        });
+        logBox.textContent = logs.slice(-50).join("\n");
+      }
+    }
+  }
+
+  private buildCoreConnectSection(containerEl: HTMLElement) {
     const coreSection = containerEl.createDiv("sl-setting-section");
     coreSection.createEl("h4", { text: "Core 连接", cls: "sl-setting-heading" });
 
@@ -193,21 +376,22 @@ export class SideloomSettingTab extends PluginSettingTab {
     });
 
     if (this.plugin.coreConnected) {
-      new Setting(coreSection)
-        .addButton((btn) =>
-          btn.setButtonText("断开连接").onClick(() => {
-            this.plugin.disconnectCore();
-            this.display();
-          })
-        );
+      new Setting(coreSection).addButton((btn) =>
+        btn.setButtonText("断开连接").onClick(() => {
+          this.plugin.disconnectCore();
+          this.display();
+        })
+      );
     } else {
-      new Setting(coreSection)
-        .addButton((btn) =>
-          btn.setButtonText("连接 Core").setCta().onClick(() => {
+      new Setting(coreSection).addButton((btn) =>
+        btn
+          .setButtonText("连接 Core")
+          .setCta()
+          .onClick(() => {
             this.plugin.connectCore();
             setTimeout(() => this.display(), 500);
           })
-        );
+      );
     }
   }
 

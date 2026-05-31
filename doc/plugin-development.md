@@ -20,9 +20,10 @@ plugin/
 ├── styles.css             # 仪表盘样式（.sideloom-dashboard 作用域，sl- 前缀）
 ├── main.js                # 构建产物（esbuild bundle）
 ├── src/
-│   ├── main.ts            # 插件入口：注册视图、ribbon、命令、设置页
-│   ├── view.ts            # DashboardView：仪表盘视图逻辑
-│   └── settings.ts        # 设置页：数据模型、SettingTab、文件/文件夹选择器
+│   ├── main.ts            # 插件入口：注册视图、ribbon、命令、设置页、模式调度、连接生命周期
+│   ├── view.ts            # DashboardView：仪表盘视图，按 syncMode 条件渲染协同 UI
+│   ├── settings.ts        # 设置页：数据模型、SettingTab、文件/文件夹选择器
+│   └── core-launcher.ts   # Core 子进程启动器：spawn/kill/状态/日志（基于 child_process）
 └── dashboard.html         # 早期 HTML 原型（已不再同步维护，仅供参考）
 ```
 
@@ -137,18 +138,22 @@ plugin/
 
 ### 5. 设置页
 
-在 Obsidian 设置 → Sideloom 中提供完整的插件配置：
+在 Obsidian 设置 → Sideloom 中提供完整的插件配置，按使用动线排序：
 
-| 区域 | 配置项 | 说明 |
-|------|--------|------|
-| 每日笔记 | 模板文件 / 输出目录 / 文件名格式 | `{{date}}` → YYYYMMDD，`{{datetime}}` → YYYYMMDDHHmmss |
-| 新笔记 | 同上 | — |
-| 灵感 | 同上 | — |
-| 待办清单 | 输出目录 | 待办清单文件（sideloom-tasks*.md）存放目录 |
+| 顺序 | 区域 | 配置项 | 说明 |
+|------|------|--------|------|
+| 1 | 每日笔记 | 模板文件 / 输出目录 / 文件名格式 | `{{date}}` → YYYYMMDD，`{{datetime}}` → YYYYMMDDHHmmss |
+| 2 | 新笔记 | 同上 | — |
+| 3 | 灵感 | 同上 | — |
+| 4 | 待办清单 | 输出目录 | 待办清单文件（sideloom-tasks*.md）存放目录 |
+| 5 | 使用模式 | 协同模式开关 | 默认 false；开启后才显示后续 Core 相关区域 |
+| 6 | Core 启动（仅 Sync）| 启动方式 / 二进制路径 / 自动启动 / 退出保留 / 状态 / 日志 | 启动方式：手动 / 插件管理；移动端不支持插件管理 |
+| 7 | Core 连接（仅 Sync）| Core 地址 / Display 地址 / Token / 连接断开按钮 | 状态变化时设置页自动刷新 |
 
 - 模板文件和输出目录均支持文本输入 + "浏览"按钮（FuzzySuggestModal 选择器）
 - 新建文件时自动复制模板内容，输出目录不存在时自动递归创建
 - 设置通过 `obsidian` 原生 `loadData()` / `saveData()` 持久化
+- 「使用模式」开关位于待办清单之后，开启后向下展开 Core 配置，符合视觉动线
 
 ### 6. 样式主题适配
 
@@ -339,3 +344,8 @@ test-vault/
 | 2026-05-31 | onLayoutReady 不再自动 activateView，修复启用/禁用插件时关闭设置面板的问题 |
 | 2026-05-31 | 归档改造：移除筛选栏全局「📦 归档」按钮，改为已完成任务行尾的单条归档按钮（不限完成时间），保留 30 天自动归档作为兜底 |
 | 2026-05-31 | 任务行布局升级：flex 改 CSS Grid 8 列固定宽度，解决优先级/日期/操作图标列对齐问题，📦 始终占位 |
+| 2026-05-31 | 使用模式分层（Phase 1）：默认 Local 模式，Local 模式严格隐藏推送/扫码/设备 UI；用户在设置页主动切换 Sync |
+| 2026-05-31 | Core 启动器：新增 core-launcher.ts，支持手动/插件管理两种 Core 启动方式，spawn 子进程 + 实时日志 + 移动端禁用 |
+| 2026-05-31 | Sync 启动逻辑：managed+autoStart 模式下 spawn Core 后轮询 /api/pairing-code（10s 超时）再连接，取代固定 2s 延迟 |
+| 2026-05-31 | 设置页订阅 coreLauncher 状态变化自动刷新，避免用户手动 reload |
+| 2026-05-31 | 设置页「使用模式」开关移至待办清单之后，开启后向下展开 Core 配置（视觉动线） |

@@ -7,7 +7,10 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "build:bin": "npm run build:bin:linux && npm run build:bin:win",
+    "build:bin:linux": "bun build --compile --minify --sourcemap=none --target=bun-linux-x64 src/index.ts --outfile dist-bin/sideloom-core-linux-x64",
+    "build:bin:win": "bun build --compile --minify --sourcemap=none --target=bun-windows-x64 src/index.ts --outfile dist-bin/sideloom-core-windows-x64.exe"
   },
   "dependencies": {
     "ws": "^8.18.0"

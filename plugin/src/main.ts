@@ -5,6 +5,7 @@ import {
   SideloomSettings,
   DEFAULT_SETTINGS,
 } from "./settings";
+import { CoreLauncher } from "./core-launcher";
 
 export default class SideloomPlugin extends Plugin {
   settings!: SideloomSettings;
@@ -12,6 +13,7 @@ export default class SideloomPlugin extends Plugin {
   coreConnected = false;
   connectionFailed = false;
   onlineDisplays: Map<string, string> = new Map();
+  coreLauncher: CoreLauncher = new CoreLauncher();
   private themeObserver: MutationObserver | null = null;
 
   async onload() {
@@ -41,10 +43,83 @@ export default class SideloomPlugin extends Plugin {
     observer.observe(document.body, { attributes: true, attributeFilter: ["class"] });
 
     this.app.workspace.onLayoutReady(() => {
-      if (this.settings.coreUrl) {
-        this.connectCore();
+      if (!this.settings.modeSelected) {
+        this.settings.modeSelected = true;
+        this.settings.syncMode = false;
+        this.saveSettings();
       }
+      this.initSyncIfEnabled();
     });
+  }
+
+  async onModeChanged() {
+    this.refreshAllViews();
+    if (!this.settings.syncMode) {
+      this.stopSyncRuntime();
+      return;
+    }
+    this.initSyncIfEnabled();
+  }
+
+  private async initSyncIfEnabled() {
+    if (!this.settings.syncMode) return;
+
+    const launch = this.settings.coreLaunch;
+    if (
+      launch.mode === "managed" &&
+      launch.autoStart &&
+      launch.binaryPath &&
+      this.coreLauncher.isSupported() &&
+      !this.coreLauncher.isRunning()
+    ) {
+      const ok = await this.coreLauncher.start(launch.binaryPath);
+      if (ok) {
+        const ready = await this.waitForCoreReady(10000);
+        if (ready && this.settings.coreUrl) {
+          this.connectCore();
+        }
+        return;
+      }
+    }
+
+    if (this.settings.coreUrl) {
+      this.connectCore();
+    }
+  }
+
+  private async waitForCoreReady(timeoutMs: number): Promise<boolean> {
+    const httpBase = (this.settings.coreUrl || "ws://localhost:30001/ws")
+      .replace(/^ws/, "http")
+      .replace(/\/ws$/, "");
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      try {
+        const resp = await fetch(`${httpBase}/api/pairing-code`);
+        if (resp.ok) return true;
+      } catch {
+        // ignore, retry
+      }
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    new Notice("Sideloom: Core 启动超时（10s 内未响应）");
+    return false;
+  }
+
+  private stopSyncRuntime() {
+    this.disconnectCore();
+    if (this.coreLauncher.isRunning() && !this.settings.coreLaunch.keepAlive) {
+      this.coreLauncher.stop();
+    }
+  }
+
+  private refreshAllViews() {
+    const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_SIDELOOM);
+    for (const leaf of leaves) {
+      const view = leaf.view as DashboardView;
+      if (typeof (view as any).renderFull === "function") {
+        (view as any).renderFull();
+      }
+    }
   }
 
   async loadSettings() {
@@ -72,6 +147,10 @@ export default class SideloomPlugin extends Plugin {
   }
 
   connectCore() {
+    if (!this.settings.syncMode) {
+      new Notice("Sideloom: 请先在设置中启用协同模式");
+      return;
+    }
     if (this.ws) {
       this.disconnectCore();
     }
@@ -292,6 +371,9 @@ export default class SideloomPlugin extends Plugin {
 
   onunload() {
     this.disconnectCore();
+    if (this.coreLauncher.isRunning() && !this.settings.coreLaunch.keepAlive) {
+      this.coreLauncher.stop();
+    }
     if (this.themeObserver) this.themeObserver.disconnect();
   }
 }

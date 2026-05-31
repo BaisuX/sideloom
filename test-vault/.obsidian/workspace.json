@@ -4,11 +4,11 @@
     "type": "split",
     "children": [
       {
-        "id": "3c7069ba118aa634",
+        "id": "917e1e72692d54a4",
         "type": "tabs",
         "children": [
           {
-            "id": "81f7f0c567edf9b6",
+            "id": "4801c49951cd15ba",
             "type": "leaf",
             "state": {
               "type": "sideloom-dashboard-view",
@@ -176,7 +176,7 @@
       "sideloom:打开 Sideloom": false
     }
   },
-  "active": "81f7f0c567edf9b6",
+  "active": "4801c49951cd15ba",
   "lastOpenFiles": [
     "task/sideloom-tasks-archive.md"
   ]

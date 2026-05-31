@@ -72,7 +72,19 @@ npm run build        # 编译插件
 cp main.js manifest.json styles.css <你的vault>/.obsidian/plugins/sideloom/
 ```
 
-在 Obsidian 设置中启用插件。插件会自动连接到本地 Core（`ws://localhost:30001/ws`），首次配对自动完成。
+在 Obsidian 设置中启用插件。**默认进入本地模式**，所有协同功能（推送/扫码/设备管理）严格隐藏。如需启用：
+
+- **本地模式（默认）**：仅在 Obsidian 内使用待办/快捷入口/笔记，无需启动 Core
+- **协同模式**：在 Sideloom 设置页打开「协同模式」开关，启用多端同步，需 Core 后端配合
+
+如选协同模式，可填写 Core 二进制路径让插件自动启动 Core，或保持手动启动方式。
+
+### 协同模式：Core 启动方式
+
+| 方式 | 说明 |
+|------|------|
+| 手动启动 | 自行用命令行启动 Core（`cd core && npm run dev`） |
+| 插件管理 | 在设置页填写 Core 二进制路径，插件 spawn 子进程；可勾选「加载时自动启动」 |
 
 ### 3. 打开手机 Display
 

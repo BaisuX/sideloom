@@ -114,6 +114,7 @@ this.updateTime();
   }
 
   updateDeviceStatus() {
+    if (!this.plugin.settings.syncMode) return;
     const el = this.contentEl.querySelector("#sl-device-status-inline") as HTMLElement;
     const select = this.contentEl.querySelector("#sl-device-select") as HTMLSelectElement;
     const qrBtn = this.contentEl.querySelector("#sl-qr-btn") as HTMLElement;
@@ -427,6 +428,7 @@ this.updateTime();
     const todayStr = new Date().toISOString().slice(0, 10);
     const counts = this.getFilterCounts();
     const sortLabel: Record<SortKey, string> = { default: "默认", priority: "优先级", due: "截止日期" };
+    const syncMode = this.plugin.settings.syncMode;
 
     return `
       <div class="sl-grid">
@@ -451,8 +453,8 @@ this.updateTime();
           <div class="sl-card-header">
             <span class="sl-card-title">快捷入口</span>
             <div class="sl-card-header-right">
-              <span id="sl-device-status-inline" class="sl-device-inline"></span>
-              <button class="sl-device-btn" id="sl-device-btn" title="设备管理">📱 设备</button>
+              ${syncMode ? `<span id="sl-device-status-inline" class="sl-device-inline"></span>` : ""}
+              ${syncMode ? `<button class="sl-device-btn" id="sl-device-btn" title="设备管理">📱 设备</button>` : ""}
               <span class="sl-card-badge">Quick</span>
             </div>
           </div>
@@ -469,14 +471,14 @@ this.updateTime();
               <span class="sl-icon idea" aria-hidden="true">💡</span>
               灵感
             </button>
-            <button class="sl-action-btn" data-action="push-note">
+            ${syncMode ? `<button class="sl-action-btn" data-action="push-note">
               <span class="sl-icon push-note" aria-hidden="true">📤</span>
               推送笔记
-            </button>
-            <button class="sl-action-btn sl-qr-action-btn" id="sl-qr-btn" title="扫码连接手机端">
+            </button>` : ""}
+            ${syncMode ? `<button class="sl-action-btn sl-qr-action-btn" id="sl-qr-btn" title="扫码连接手机端">
               <span class="sl-icon qr" aria-hidden="true">📱</span>
               扫码连接
-            </button>
+            </button>` : ""}
           </div>
         </div>
 
@@ -484,7 +486,7 @@ this.updateTime();
           <div class="sl-card-header">
             <span class="sl-card-title">待办清单</span>
             <div class="sl-card-header-right">
-              <button class="sl-push-btn" id="sl-push-btn" title="推送全部清单到手机">📲 推送</button>
+              ${syncMode ? `<button class="sl-push-btn" id="sl-push-btn" title="推送全部清单到手机">📲 推送</button>` : ""}
               <select class="sl-file-select" id="sl-file-select">${this.buildFileOptions()}</select>
               <button class="sl-new-list-btn" id="sl-new-list-btn" title="新建清单">+</button>
             </div>

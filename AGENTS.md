@@ -58,6 +58,23 @@ Plugin 启动时**自动尝试连接 Core 一次**，失败后**不重试**，�
 - 连接按钮复用「扫码连接」位置（`plugin/src/view.ts` 的 `#sl-qr-btn`），未连接时显示「连接 Core」/「连接失败 重试」，已连接时恢复为「扫码连接」
 - `onLayoutReady` 不再自动 `activateView()`，避免启用/禁用插件时关闭设置面板
 
+## 使用模式（Phase 1）
+
+引入「本地模式 / 协同模式」两层：
+
+- **Local（默认）**：仅本地待办/快捷入口/笔记，所有协同 UI 严格隐藏（`syncMode === false`）
+- **Sync**：启用后显示推送/扫码/设备管理等协同 UI，需要 Core 后端
+
+关键文件：
+- `plugin/src/core-launcher.ts` — 插件 spawn Core 子进程（基于 `child_process`），支持 manual / managed 两种启动方式；移动端 `Platform.isMobile` 不支持
+- `settings.coreLaunch`：`{ mode, binaryPath, autoStart, keepAlive }` — 启动方式 / 二进制路径 / 加载时自启 / 退出时保留
+- `main.ts:initSyncIfEnabled()` — Sync 开启时执行：managed+autoStart 模式下 spawn Core 然后**轮询 `/api/pairing-code`** 直到可用再连接（10s 超时），否则直接连接
+
+首次启用插件默认进入 Local 模式（无弹窗引导），用户需主动在设置页开启「协同模式」开关。
+切换模式：设置页「协同模式」开关 → `onModeChanged()` → 重渲染所有 DashboardView。
+设置页订阅 `coreLauncher.onChange` 在 Core 状态变化（启动中/运行/失败）时自动刷新。
+设置页顺序：每日笔记 → 新笔记 → 灵感 → 待办清单 → **使用模式** → Core 启动 → Core 连接（开关之后向下展开，便于阅读）。
+
 ## 消息协议
 
 10 个 WS 消息类型：`kanban:sync` / `kanban:update` / `kanban:task-update` / `kanban:ack` / `note:sync` / `note:update` / `theme:update` / `device:online` / `device:offline` / `sync:status`

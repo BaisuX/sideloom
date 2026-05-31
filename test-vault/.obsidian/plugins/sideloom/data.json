@@ -15,6 +15,14 @@
     "fileNameFormat": "idea-{{date}}"
   },
   "taskOutputFolder": "task",
+  "modeSelected": true,
+  "syncMode": false,
+  "coreLaunch": {
+    "mode": "managed",
+    "binaryPath": "",
+    "autoStart": false,
+    "keepAlive": false
+  },
   "coreUrl": "ws://localhost:30001/ws",
   "coreToken": "sk_cfb007d4026b4c1d9a66712ef47e5aa7",
   "displayUrl": "http://localhost:30002",
