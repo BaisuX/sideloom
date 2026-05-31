@@ -100,6 +100,7 @@ export class DashboardView extends ItemView {
     container.innerHTML = this.buildHTML();
 
 this.updateTime();
+    this.clockInterval = window.setInterval(() => this.updateTime(), 1000);
     this.attachListeners();
   }
 

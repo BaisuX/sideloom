@@ -96,6 +96,7 @@ export default class SideloomPlugin extends Plugin {
       const codeResp = await fetch(`${httpBase}/api/pairing-code`);
       if (!codeResp.ok) {
         new Notice("Sideloom: 无法连接 Core，请确认 Core 已启动");
+        this.scheduleReconnect();
         return;
       }
       const { code } = await codeResp.json();
@@ -113,6 +114,7 @@ export default class SideloomPlugin extends Plugin {
       if (!pairResp.ok) {
         const err = await pairResp.json();
         new Notice(`Sideloom: 配对失败 - ${err.error}`);
+        this.scheduleReconnect();
         return;
       }
 
@@ -124,6 +126,7 @@ export default class SideloomPlugin extends Plugin {
     } catch (e) {
       console.error("[Sideloom] Plugin: 连接 Core 失败", e);
       new Notice("Sideloom: 无法连接 Core，请确认 Core 已启动");
+      this.scheduleReconnect();
     }
   }
 
@@ -154,10 +157,14 @@ export default class SideloomPlugin extends Plugin {
       }
     };
 
-    this.ws.onclose = () => {
+    this.ws.onclose = (event) => {
       this.coreConnected = false;
       this.ws = null;
       this.refreshViewStatus();
+      if (event.code === 4001) {
+        this.settings.coreToken = "";
+        this.saveSettings();
+      }
       this.scheduleReconnect();
     };
 

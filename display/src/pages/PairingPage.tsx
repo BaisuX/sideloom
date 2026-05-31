@@ -22,10 +22,18 @@ export function PairingPage() {
     if (store.baseUrl) setUrlInput(store.baseUrl as string);
     if (store.name) setNameInput(store.name as string);
 
-    const coreParam = searchParams.get("core");
-    const codeParam = searchParams.get("code");
+    let coreParam = searchParams.get("core");
+    let codeParam = searchParams.get("code");
+    let pairFlag = searchParams.get("pair");
 
-    if (coreParam && codeParam && searchParams.get("pair") === "1") {
+    if (!coreParam || !codeParam) {
+      const params = new URLSearchParams(window.location.search);
+      coreParam = coreParam || params.get("core");
+      codeParam = codeParam || params.get("code");
+      pairFlag = pairFlag || params.get("pair");
+    }
+
+    if (coreParam && codeParam && pairFlag === "1") {
       // QR code auto-pairing
       setUrlInput(coreParam);
       setCodeInput(codeParam);

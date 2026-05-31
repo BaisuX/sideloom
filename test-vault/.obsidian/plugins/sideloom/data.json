@@ -16,7 +16,8 @@
   },
   "taskOutputFolder": "task",
   "coreUrl": "ws://localhost:30001/ws",
-  "coreToken": "sk_3405c879a6fe4609bf1671b8e201ec86",
+  "coreToken": "sk_cfb007d4026b4c1d9a66712ef47e5aa7",
+  "displayUrl": "http://localhost:30002",
   "tasks": [
     {
       "id": "t1",

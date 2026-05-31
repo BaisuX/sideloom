@@ -22,7 +22,7 @@
             }
           },
           {
-            "id": "91a999228b91d2a0",
+            "id": "48ef4bf3f2f9044f",
             "type": "leaf",
             "state": {
               "type": "sideloom-dashboard-view",
@@ -193,7 +193,7 @@
       "sideloom:打开 Sideloom": false
     }
   },
-  "active": "22cbe16097215996",
+  "active": "48ef4bf3f2f9044f",
   "lastOpenFiles": [
     "daily/daily-template.md",
     "daily/daily-20260530.md",
