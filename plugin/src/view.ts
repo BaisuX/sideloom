@@ -1,5 +1,6 @@
 import { ItemView, WorkspaceLeaf, Modal, Notice, Setting, FuzzySuggestModal, App } from "obsidian";
 import QRCode from "qrcode";
+import * as os from "os";
 import SideloomPlugin from "./main";
 import { QuickActionConfig, resolveFileName } from "./settings";
 
@@ -267,13 +268,19 @@ this.updateTime();
   }
 
   private pushToCore(targetDisplayId?: string) {
-    if (!this.plugin.ws || this.plugin.ws.readyState !== WebSocket.OPEN) return;
+    if (!this.plugin.ws || this.plugin.ws.readyState !== WebSocket.OPEN) {
+      console.log("[Sideloom] View: pushToCore 跳过，WS 未连接");
+      return;
+    }
     const content = this.tasks.map((t) => this.taskToMarkdown(t)).join("\n");
     this.plugin.sendKanbanSync(this.fileName(this.currentFile), content, targetDisplayId);
   }
 
   async pushAllFiles() {
-    if (!this.plugin.ws || this.plugin.ws.readyState !== WebSocket.OPEN) return;
+    if (!this.plugin.ws || this.plugin.ws.readyState !== WebSocket.OPEN) {
+      new Notice("Sideloom: 未连接 Core，无法推送");
+      return;
+    }
     const folder = this.plugin.settings.taskOutputFolder;
     const files = this.app.vault.getFiles()
       .filter((f) => {
@@ -281,6 +288,11 @@ this.updateTime();
         if (folder) return f.path.startsWith(folder + "/");
         return !f.path.includes("/");
       });
+    if (files.length === 0) {
+      new Notice("Sideloom: 暂无待办清单可推送");
+      return;
+    }
+    let pushed = 0;
     for (const f of files) {
       try {
         const raw = await this.app.vault.adapter.read(f.path);
@@ -288,11 +300,13 @@ this.updateTime();
         const taskLines = lines.filter((l) => TASK_LINE_RE.test(l));
         if (taskLines.length > 0) {
           this.plugin.sendKanbanSync(this.fileName(f.path), taskLines.join("\n"));
+          pushed++;
         }
       } catch (e) {
         console.error("[Sideloom] View: 推送文件失败", f.path, e);
       }
     }
+    new Notice(`Sideloom: 已推送 ${pushed} 份清单`);
   }
 
   // ---- Archive ----
@@ -770,8 +784,12 @@ this.updateTime();
         new Notice("Sideloom: 当前笔记无内容");
         return;
       }
-      this.plugin.sendNoteSync(file.name, content);
-      new Notice(`Sideloom: 已推送「${file.name}」`);
+      const sent = this.plugin.sendNoteSync(file.name, content);
+      if (sent) {
+        new Notice(`Sideloom: 已推送「${file.name}」`);
+      } else {
+        new Notice("Sideloom: 未连接 Core，无法推送");
+      }
       return;
     }
     new NotePushModal(this.app, this.plugin).open();
@@ -820,15 +838,6 @@ this.updateTime();
 
     this.contentEl.querySelector("#sl-push-btn")?.addEventListener("click", async () => {
       await this.pushAllFiles();
-      const btn = this.contentEl.querySelector("#sl-push-btn") as HTMLElement;
-      if (btn) {
-        btn.textContent = "✅ 已推送";
-        btn.classList.add("sl-pushed");
-        setTimeout(() => {
-          btn.textContent = "📲 推送";
-          btn.classList.remove("sl-pushed");
-        }, 1500);
-      }
     });
 
     this.contentEl.querySelector("#sl-device-btn")?.addEventListener("click", () => {
@@ -1308,6 +1317,21 @@ class DeviceManagerModal extends Modal {
   }
 }
 
+function getLanIPs(): string[] {
+  const ips: string[] = [];
+  const interfaces = os.networkInterfaces();
+  for (const name of Object.keys(interfaces)) {
+    const addrs = interfaces[name];
+    if (!addrs) continue;
+    for (const addr of addrs) {
+      if (addr.family === "IPv4" && !addr.internal) {
+        ips.push(addr.address);
+      }
+    }
+  }
+  return ips;
+}
+
 class QRModal extends Modal {
   private plugin: SideloomPlugin;
   private img!: HTMLImageElement;
@@ -1395,16 +1419,30 @@ class QRModal extends Modal {
   }
 
   private _renderCode(code: string) {
-    // 6 位数字按 3-3 分组显示
     const formatted = code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code;
     this.codeEl.textContent = formatted;
   }
 
   private async _renderQR(code: string) {
+    let coreParam: string;
     const coreHost = this.plugin.settings.coreUrl
       .replace(/^ws:\/\//, "")
       .replace(/\/ws$/, "");
-    const qrUrl = `${this.plugin.settings.displayUrl}/#/?pair=1&core=${encodeURIComponent(coreHost)}&code=${code}`;
+
+    const localhostMatch = coreHost.match(/^(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?$/);
+    if (localhostMatch) {
+      const port = localhostMatch[2] || ":30001";
+      const ips = getLanIPs();
+      if (ips.length > 0) {
+        coreParam = ips.map((ip) => `${ip}${port}`).join(",");
+      } else {
+        coreParam = coreHost;
+      }
+    } else {
+      coreParam = coreHost;
+    }
+
+    const qrUrl = `${this.plugin.settings.displayUrl}/#/?pair=1&core=${encodeURIComponent(coreParam)}&code=${code}`;
     try {
       const dataUri = await QRCode.toDataURL(qrUrl, {
         width: 200,

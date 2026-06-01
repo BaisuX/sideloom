@@ -12,6 +12,7 @@ await esbuild.build({
   entryPoints: ["src/main.ts"],
   bundle: true,
   outfile: "main.js",
+  platform: "node",
   external: ["obsidian"],
   format: "cjs",
   target: "es2020",

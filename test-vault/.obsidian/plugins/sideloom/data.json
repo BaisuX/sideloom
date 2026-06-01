@@ -16,15 +16,15 @@
   },
   "taskOutputFolder": "task",
   "modeSelected": true,
-  "syncMode": true,
+  "syncMode": false,
   "coreLaunch": {
     "mode": "managed",
-    "binaryPath": "/home/user/文档/OpenCodeProjects/sideloom/core/dist-bin/sideloom-core-linux-x64",
-    "autoStart": false,
+    "binaryPath": "D:\\Baisu\\Documents\\CodeProjects\\OpenCodeProjects\\sideloom\\release-assets\\sideloom-core-windows-x64.exe",
+    "autoStart": true,
     "keepAlive": false
   },
   "coreUrl": "ws://localhost:30001/ws",
-  "coreToken": "sk_abf6d5932eb84608896113d325aee844",
+  "coreToken": "sk_464bd97dbfca4f01b1343ec5bfd9a74a",
   "displayUrl": "http://localhost:30002",
   "tasks": [
     {

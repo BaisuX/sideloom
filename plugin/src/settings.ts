@@ -65,7 +65,28 @@ export function resolveFileName(format: string): string {
     String(now.getHours()).padStart(2, "0") +
     String(now.getMinutes()).padStart(2, "0") +
     String(now.getSeconds()).padStart(2, "0");
-  return format.replace(/\{\{datetime\}\}/g, datetime).replace(/\{\{date\}\}/g, date);
+
+  const YYYY = String(now.getFullYear());
+  const YY = YYYY.slice(2);
+  const MM = String(now.getMonth() + 1).padStart(2, "0");
+  const DD = String(now.getDate()).padStart(2, "0");
+  const HH = String(now.getHours()).padStart(2, "0");
+  const mi = String(now.getMinutes()).padStart(2, "0");
+  const ss = String(now.getSeconds()).padStart(2, "0");
+  const days = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+  const dddd = days[now.getDay()];
+
+  return format
+    .replace(/YYYY/g, YYYY)
+    .replace(/YY/g, YY)
+    .replace(/MM/g, MM)
+    .replace(/DD/g, DD)
+    .replace(/HH/g, HH)
+    .replace(/mm/g, mi)
+    .replace(/ss/g, ss)
+    .replace(/dddd/g, dddd)
+    .replace(/\{\{datetime\}\}/g, datetime)
+    .replace(/\{\{date\}\}/g, date);
 }
 
 class FileSuggestModal extends FuzzySuggestModal<string> {
@@ -169,6 +190,17 @@ export class SideloomSettingTab extends PluginSettingTab {
     containerEl.createEl("h3", { text: "Sideloom 设置" });
 
     this.buildQuickActionSection(containerEl, "每日笔记", this.plugin.settings.dailyNote);
+    if (this.isDailyNotePluginEnabled()) {
+      new Setting(containerEl)
+        .setName("")
+        .setDesc("从 Obsidian 核心「日记」插件读取配置，覆盖上方模板文件和输出目录。")
+        .addButton((btn) =>
+          btn.setButtonText("导入日记设置").onClick(() => {
+            this.importDailyNoteSettings();
+            this.display();
+          })
+        );
+    }
     this.buildQuickActionSection(containerEl, "新笔记", this.plugin.settings.newNote);
     this.buildQuickActionSection(containerEl, "灵感", this.plugin.settings.idea);
 
@@ -407,6 +439,28 @@ export class SideloomSettingTab extends PluginSettingTab {
     }
   }
 
+  private isDailyNotePluginEnabled(): boolean {
+    const dnPlugin = (this.app as any).internalPlugins?.getPluginById?.("daily-notes");
+    return !!(dnPlugin?.enabled);
+  }
+
+  private importDailyNoteSettings() {
+    const dnPlugin = (this.app as any).internalPlugins?.getPluginById?.("daily-notes");
+    if (!dnPlugin?.enabled) return;
+    const opts = dnPlugin.instance?.options;
+    if (!opts) return;
+    if (opts.folder != null) {
+      this.plugin.settings.dailyNote.outputFolder = opts.folder;
+    }
+    if (opts.template) {
+      this.plugin.settings.dailyNote.templateFile = opts.template;
+    }
+    if (opts.format) {
+      this.plugin.settings.dailyNote.fileNameFormat = opts.format;
+    }
+    this.plugin.saveSettings();
+  }
+
   private buildQuickActionSection(
     containerEl: HTMLElement,
     label: string,
@@ -459,17 +513,55 @@ export class SideloomSettingTab extends PluginSettingTab {
         })
       );
 
-    new Setting(section)
+    this.buildFileNameFormatSetting(section, config);
+  }
+
+  private buildFileNameFormatSetting(section: HTMLElement, config: QuickActionConfig) {
+    const PRESETS: { value: string; label: string }[] = [
+      { value: "YYYY-MM-DD", label: "YYYY-MM-DD (2026-06-01)" },
+      { value: "YYYY-MM-DD-dddd", label: "YYYY-MM-DD-dddd (2026-06-01-星期一)" },
+      { value: "YYYY/MM/DD", label: "YYYY/MM/DD (2026/06/01)" },
+      { value: "YYYYMMDD", label: "YYYYMMDD (20260601)" },
+      { value: "YY-MM-DD", label: "YY-MM-DD (26-06-01)" },
+      { value: "YYYY年MM月DD日", label: "YYYY年MM月DD日 (2026年06月01日)" },
+      { value: "YYYY-MM-DD-HHmm", label: "YYYY-MM-DD-HHmm (2026-06-01-1030)" },
+      { value: "{{date}}", label: "{{date}} (YYYYMMDD)" },
+      { value: "{{datetime}}", label: "{{datetime}} (YYYYMMDDHHmmss)" },
+      { value: "note-{{date}}", label: "note-{{date}}" },
+      { value: "idea-{{date}}", label: "idea-{{date}}" },
+    ];
+
+    const isPreset = PRESETS.some((p) => p.value === config.fileNameFormat);
+    const dropdownValue = isPreset ? config.fileNameFormat : "__custom__";
+
+    const setting = new Setting(section)
       .setName("文件名格式")
-      .setDesc("{{date}} 替换为 YYYYMMDD，{{datetime}} 替换为 YYYYMMDDHHmmss")
-      .addText((text) =>
+      .setDesc("支持 YYYY/MM/DD/HH/mm/ss/dddd 和 {{date}}/{{datetime}} 占位符");
+
+    setting.addDropdown((dd) => {
+      dd.addOption("__custom__", "自定义…");
+      for (const p of PRESETS) {
+        dd.addOption(p.value, p.label);
+      }
+      dd.setValue(dropdownValue);
+      dd.onChange(async (value) => {
+        if (value === "__custom__") return;
+        config.fileNameFormat = value;
+        await this.plugin.saveSettings();
+        this.display();
+      });
+    });
+
+    if (!isPreset) {
+      setting.addText((text) =>
         text
-          .setPlaceholder("note-{{date}}")
+          .setPlaceholder("YYYY-MM-DD")
           .setValue(config.fileNameFormat)
-          .onChange((value) => {
-            config.fileNameFormat = value.trim() || "note-{{date}}";
-            this.plugin.saveSettings();
+          .onChange(async (value) => {
+            config.fileNameFormat = value.trim();
+            await this.plugin.saveSettings();
           })
       );
+    }
   }
 }

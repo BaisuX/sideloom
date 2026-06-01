@@ -313,20 +313,24 @@ export default class SideloomPlugin extends Plugin {
     }
   }
 
-  sendKanbanSync(name: string, content: string, targetDisplayId?: string) {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+  sendKanbanSync(name: string, content: string, targetDisplayId?: string): boolean {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+    console.log("[Sideloom] Plugin: sendKanbanSync", { name, contentLength: content.length, targetDisplayId });
     this.ws.send(JSON.stringify({
       type: "kanban:sync",
       payload: { name, content, targetDisplayId },
     }));
+    return true;
   }
 
-  sendNoteSync(title: string, content: string) {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+  sendNoteSync(title: string, content: string): boolean {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+    console.log("[Sideloom] Plugin: sendNoteSync", { title, contentLength: content.length });
     this.ws.send(JSON.stringify({
       type: "note:sync",
       payload: { title, content },
     }));
+    return true;
   }
 
   async handleTaskUpdate(payload: { listName: string; label: string; done: boolean; completedAt?: string }) {

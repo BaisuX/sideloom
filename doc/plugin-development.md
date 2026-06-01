@@ -31,9 +31,9 @@ plugin/
 
 | 层 | 技术 |
 |----|------|
-| 运行时 | Obsidian Plugin API (`ItemView`, `WorkspaceLeaf`) |
+| 运行时 | Obsidian Plugin API (`ItemView`, `WorkspaceLeaf`) + Node 内置模块（`os.networkInterfaces()`） |
 | 语言 | TypeScript (ES2020, strict) |
-| 打包 | esbuild (bundle → CJS, external `obsidian`) |
+| 打包 | esbuild (bundle → CJS, external `obsidian`, **`platform: "node"`** 允许 `os` 等 Node 模块) |
 | 样式 | CSS（使用 Obsidian CSS 变量，跟随主题自动切换） |
 | 数据持久化 | Markdown 文件（`sideloom-tasks.md`，复选框格式） |
 
@@ -142,7 +142,8 @@ plugin/
 
 | 顺序 | 区域 | 配置项 | 说明 |
 |------|------|--------|------|
-| 1 | 每日笔记 | 模板文件 / 输出目录 / 文件名格式 | `{{date}}` → YYYYMMDD，`{{datetime}}` → YYYYMMDDHHmmss |
+| 1 | 每日笔记 | 模板文件 / 输出目录 / 文件名格式 | `{{date}}` → YYYYMMDD，`{{datetime}}` → YYYYMMDDHHmmss；详见下方「文件名格式」 |
+| 1.5 | 每日笔记（仅当核心「日记」插件已启用时显示）| 「导入日记设置」按钮 | 一键从 `internalPlugins.getPluginById("daily-notes")` 读取 `folder / template / format` 覆盖上方三项 |
 | 2 | 新笔记 | 同上 | — |
 | 3 | 灵感 | 同上 | — |
 | 4 | 待办清单 | 输出目录 | 待办清单文件（sideloom-tasks*.md）存放目录 |
@@ -154,6 +155,30 @@ plugin/
 - 新建文件时自动复制模板内容，输出目录不存在时自动递归创建
 - 设置通过 `obsidian` 原生 `loadData()` / `saveData()` 持久化
 - 「使用模式」开关位于待办清单之后，开启后向下展开 Core 配置，符合视觉动线
+
+#### 5.1 文件名格式
+
+`buildFileNameFormatSetting` 改为 **预设下拉 + 自定义文本框** 组合：
+
+| 类型 | 选项 |
+|------|------|
+| 预设（10 个） | `YYYY-MM-DD` / `YYYY-MM-DD-dddd` / `YYYY/MM/DD` / `YYYYMMDD` / `YY-MM-DD` / `YYYY年MM月DD日` / `YYYY-MM-DD-HHmm` / `{{date}}` / `{{datetime}}` / `note-{{date}}` / `idea-{{date}}` |
+| 自定义 | 选「自定义…」后显示文本输入框，可手填任意格式 |
+
+`resolveFileName` 支持的占位符（在 `{{date}}` / `{{datetime}}` 之外）：
+
+| 占位符 | 输出 | 示例 |
+|--------|------|------|
+| `YYYY` | 4 位年 | 2026 |
+| `YY` | 2 位年 | 26 |
+| `MM` | 2 位月 | 06 |
+| `DD` | 2 位日 | 01 |
+| `HH` | 24 小时 | 09 |
+| `mm` | 分钟 | 07 |
+| `ss` | 秒 | 30 |
+| `dddd` | 中文星期 | 星期一 |
+
+下拉切换预设时立即 `saveSettings()` 并 `display()` 重渲染设置页；选「自定义…」保留当前值不覆盖。
 
 ### 6. 样式主题适配
 
@@ -193,9 +218,10 @@ CSS Grid 3 列布局。时间卡片占 1 列，快捷入口占 2 列，两者宽
 | 指定设备推送 | 设备选择器下拉框 + targetDisplayId 参数传递 |
 | 设备管理 | 设备管理按钮 + DeviceManagerModal（查看/移除已配对设备） |
 | 拖拽排序 | HTML5 Drag API + drag handle + reorder 保存 |
-| 推送反馈 | 推送成功/失败通过 sync:status 消息 + Obsidian Notice 提示 |
+| 推送反馈 | `sendKanbanSync / sendNoteSync` 返回 `boolean`；未连接 Core 时弹 Notice「未连接 Core，无法推送」；无清单时弹「暂无待办清单可推送」；成功推送弹「已推送 N 份清单」；不再用按钮假动画显示成功 |
 | 设置页 | Core 地址配置 + 连接/断开按钮 + 实时状态文字 |
 | 主题同步 | MutationObserver 监听 Obsidian 主题变化，发送 theme:update 到 Core（含 CSS 变量） |
+| QR 多 LAN IP | 扫码弹窗中 `core` 参数为多个 IP（逗号分隔）时，Display 端并发探测首个可达地址（3s 超时） |
 
 ### WS 消息流
 
@@ -207,6 +233,16 @@ Core -> 插件:  device:online  (手机上线通知)
 Core -> 插件:  device:offline (手机离线通知)
 Core -> 插件:  sync:status    (推送送达/失败反馈)
 ```
+
+### QR 多 LAN IP 自动扫描
+
+实现位置：`view.ts` `QRModal._renderQR()` + `getLanIPs()`。
+
+- 默认 `core` 参数 = `settings.coreUrl` 去前缀 `ws://` 和后缀 `/ws`
+- **localhost 特殊处理**：当 `coreHost` 匹配 `localhost / 127.0.0.1 / 0.0.0.0` 时，通过 `os.networkInterfaces()` 枚举所有 IPv4 非 internal 地址
+- 多 IP 时 `coreParam = ip1:30001,ip2:30001,...`（保留端口），Display 端 `probeBestCore` 并发 `GET /api/pairing-code` 探测，首个 200 的胜出
+- 单 IP / 非 localhost 时保持原样：仅传一个地址，避免无谓的并发探测
+- 这样在开发环境（Plugin 跑在电脑上、Display 跑在手机上）无需手动查 IP，扫码即配对
 
 ## 待实现功能
 
@@ -349,3 +385,7 @@ test-vault/
 | 2026-05-31 | Sync 启动逻辑：managed+autoStart 模式下 spawn Core 后轮询 /api/pairing-code（10s 超时）再连接，取代固定 2s 延迟 |
 | 2026-05-31 | 设置页订阅 coreLauncher 状态变化自动刷新，避免用户手动 reload |
 | 2026-05-31 | 设置页「使用模式」开关移至待办清单之后，开启后向下展开 Core 配置（视觉动线） |
+| 2026-06-01 | 推送反馈重写：`sendKanbanSync / sendNoteSync` 返回 `boolean`，`pushAllFiles` 弹"未连接 / 暂无清单 / 已推送 N 份"三态 Notice；移除「📲 推送」按钮假成功动画 |
+| 2026-06-01 | QR 多 LAN IP 扫描：localhost 环境下 `os.networkInterfaces()` 枚举所有 IPv4，逗号拼接后让 Display 并发探测；esbuild 加 `platform: "node"` 允许引入 Node 内置模块 |
+| 2026-06-01 | 文件名格式改下拉预设（10 个常见格式）+ 自定义文本框，`resolveFileName` 新增 YYYY/YY/MM/DD/HH/mm/ss/ddddd 占位符 |
+| 2026-06-01 | 每日笔记下方新增「导入日记设置」按钮：核心「日记」插件启用时显示，一键读取 `folder / template / format` 覆盖 Sideloom 同名设置 |
