@@ -2,6 +2,16 @@
 // 综合策略：APK 平台用 plus.networkinfo 取本机 IP 直接扫本网段；
 // 浏览器扫描常见私有网段；并发 + 超时控制；失败兜底用户手动输入。
 
+function combinedAbortSignal(a: AbortSignal, b: AbortSignal): AbortSignal {
+  if (typeof AbortSignal.any === "function") return AbortSignal.any([a, b]);
+  const ctrl = new AbortController();
+  const onAbort = () => ctrl.abort();
+  a.addEventListener("abort", onAbort, { once: true });
+  b.addEventListener("abort", onAbort, { once: true });
+  if (a.aborted || b.aborted) ctrl.abort();
+  return ctrl.signal;
+}
+
 export interface ScanResult {
   host: string;       // "192.168.31.40"
   port: number;       // 30001
@@ -81,7 +91,7 @@ async function scanHosts(
           const host = queue.shift();
           if (!host) break;
           const ctrl = new AbortController();
-          const inner = AbortSignal.any([ctrl.signal, signal]);
+          const inner = combinedAbortSignal(ctrl.signal, signal);
           const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
           try {
             if (await probe(host, port, inner)) {

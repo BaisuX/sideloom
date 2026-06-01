@@ -1404,7 +1404,7 @@ class QRModal extends Modal {
     const coreHost = this.plugin.settings.coreUrl
       .replace(/^ws:\/\//, "")
       .replace(/\/ws$/, "");
-    const qrUrl = `${this.plugin.settings.displayUrl}/?pair=1&core=${encodeURIComponent(coreHost)}&code=${code}`;
+    const qrUrl = `${this.plugin.settings.displayUrl}/#/?pair=1&core=${encodeURIComponent(coreHost)}&code=${code}`;
     try {
       const dataUri = await QRCode.toDataURL(qrUrl, {
         width: 200,

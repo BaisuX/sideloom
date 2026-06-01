@@ -99,3 +99,8 @@ Plugin 将任务写入 Obsidian vault 的 .md 文件，格式：
 - 路由：`/` (配对页) → `/dashboard` (仪表盘)
 - 客户端存储：`localStorage` key `"sideloom"`
 - 自主实现 Markdown 解析（非第三方库），位于 `src/utils/parse.ts`
+- 静态资源路径使用相对路径（`./icon.png`），因 APK 通过 `file://` 协议加载
+- 二维码配对 URL 格式：`displayUrl/#/?pair=1&core=<host>&code=<6位>`（`#/` 因 HashRouter）
+- 扫码：优先 `qr-scanner`（inline 摄像头预览），失败回退 HBuilderX 原生 `plus.barcode`
+- `network-scan.ts` 对 `AbortSignal.any()` 做了 polyfill（低版本 Android WebView 不支持）
+- 插件生成的 QR URL 中 `core` 参数来自 `settings.coreUrl`（去掉 `ws://` 和 `/ws` 后缀）

@@ -87,6 +87,16 @@ export function PairingPage() {
       codeParam = codeParam || params.get("code");
       pairFlag = pairFlag || params.get("pair");
     }
+    if (!coreParam || !codeParam) {
+      const h = window.location.hash;
+      const qi = h.indexOf("?");
+      if (qi > -1) {
+        const hp = new URLSearchParams(h.slice(qi + 1));
+        coreParam = coreParam || hp.get("core");
+        codeParam = codeParam || hp.get("code");
+        pairFlag = pairFlag || hp.get("pair");
+      }
+    }
 
     if (coreParam && codeParam && pairFlag === "1") {
       // QR code auto-pairing
@@ -189,70 +199,79 @@ export function PairingPage() {
   async function startCameraScan() {
     setErrMsg("");
 
-    // 检测设备是否有摄像头
     try {
-      const hasCamera = await QrScanner.hasCamera();
-      if (!hasCamera) {
-        setErrMsg("当前设备未检测到摄像头，请使用手动输入");
-        setShowForm(true);
-        return;
-      }
+      await tryQrScanner();
+      return;
     } catch (e) {
-      console.error("[Display] Pairing: 检测摄像头失败", e);
+      console.warn("[Display] Pairing: qr-scanner 启动失败，尝试原生扫码", e);
+    }
+
+    const plus = (window as any).plus;
+    if (plus?.barcode) {
+      startNativeBarcodeScan();
+      return;
+    }
+
+    setErrMsg("无法打开摄像头，请使用手动输入");
+    setShowForm(true);
+  }
+
+  async function tryQrScanner() {
+    const hasCamera = await QrScanner.hasCamera();
+    if (!hasCamera) {
+      throw new Error("当前设备未检测到摄像头");
     }
 
     setScanning(true);
-
-    // 等待 video 元素渲染出来
     await new Promise((r) => requestAnimationFrame(r));
 
     const video = videoRef.current;
     if (!video) {
       setScanning(false);
-      return;
+      throw new Error("视频元素未就绪");
     }
 
-    try {
-      const scanner = new QrScanner(
-        video,
-        (result) => {
-          try {
-            const raw = result.data;
-            const url = new URL(raw);
-            const core = url.searchParams.get("core");
-            const code = url.searchParams.get("code");
-            if (core && code) {
-              stopScan();
-              playScanSound();
-              setScanResult({ core, code });
-            }
-          } catch (e) {
-            console.warn("[Display] Pairing: 二维码内容非有效配对 URL", e);
-          }
-        },
-        {
-          highlightScanRegion: true,
-          highlightCodeOutline: true,
-          preferredCamera: "environment",
-          maxScansPerSecond: 5,
+    const scanner = new QrScanner(
+      video,
+      (result) => {
+        const params = extractPairingParams(result.data);
+        if (params) {
+          stopScan();
+          playScanSound();
+          setScanResult(params);
+        } else {
+          console.warn("[Display] Pairing: 二维码内容非有效配对 URL", result.data);
         }
-      );
+      },
+      {
+        highlightScanRegion: true,
+        highlightCodeOutline: true,
+        preferredCamera: "environment",
+        maxScansPerSecond: 5,
+      }
+    );
 
-      scannerRef.current = scanner;
-      await scanner.start();
-    } catch (e) {
-      console.error("[Display] Pairing: 启动扫码失败", e);
-      setScanning(false);
-      const err = e as Error;
-      let hint = "无法打开摄像头";
-      if (err.name === "NotAllowedError") hint = "摄像头权限被拒绝，请在设置中允许";
-      else if (err.name === "NotFoundError") hint = "未找到可用摄像头";
-      else if (err.name === "NotReadableError") hint = "摄像头被其他应用占用";
-      else if (err.name === "OverconstrainedError") hint = "无可用的后置摄像头";
-      else if (err.message) hint = `摄像头错误：${err.message}`;
-      setErrMsg(hint);
-      setShowForm(true);
+    scannerRef.current = scanner;
+    await scanner.start();
+  }
+
+  function extractPairingParams(raw: string): { core: string; code: string } | null {
+    try {
+      const url = new URL(raw);
+      let core = url.searchParams.get("core");
+      let code = url.searchParams.get("code");
+      if (core && code) return { core, code };
+      if (url.hash.includes("?")) {
+        const qs = url.hash.split("?")[1];
+        const hp = new URLSearchParams(qs);
+        core = hp.get("core");
+        code = hp.get("code");
+        if (core && code) return { core, code };
+      }
+    } catch {
+      // raw 可能不是有效 URL
     }
+    return null;
   }
 
   function stopScan() {
@@ -262,6 +281,38 @@ export function PairingPage() {
       scannerRef.current = null;
     }
     setScanning(false);
+  }
+
+  function startNativeBarcodeScan() {
+    const plus = (window as any).plus;
+    if (!plus?.barcode) return;
+
+    setScanning(true);
+
+    plus.barcode.scan(
+      (result: any) => {
+        console.log("[Display] Barcode: 扫码结果", result);
+        const text = typeof result === "string" ? result : result?.result || result?.text || "";
+        const params = text ? extractPairingParams(text) : null;
+        if (params) {
+          playScanSound();
+          setScanning(false);
+          setScanResult(params);
+        } else {
+          console.warn("[Display] Barcode: 非有效二维码 URL", text);
+        }
+      },
+      (err: any) => {
+        console.error("[Display] Barcode: 扫码失败", err);
+        setScanning(false);
+        setErrMsg("扫码失败，请使用手动输入");
+        setShowForm(true);
+      },
+      {
+        preferedCamera: "back",
+        filters: ["QR"],
+      }
+    );
   }
 
   useEffect(() => {
@@ -329,7 +380,7 @@ export function PairingPage() {
 
   return (
     <div className="pairing-screen">
-      <img className="plogo" src="/icon.png" alt="Sideloom" />
+      <img className="plogo" src="./icon.png" alt="Sideloom" />
       <h1 className="ptitle">Sideloom Display</h1>
       <p className="psub">连接电脑上的 Core 服务，<br />将本设备变成待办清单展示屏</p>
 

@@ -209,5 +209,6 @@
             }
         }
     },
-    "screenOrientation" : [ "portrait-primary", "landscape-primary", "landscape-secondary" ]
+    "screenOrientation" : [ "portrait-primary", "landscape-primary", "landscape-secondary" ],
+    "fullscreen" : true
 }
