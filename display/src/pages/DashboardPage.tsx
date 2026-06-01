@@ -11,6 +11,12 @@ import "./DashboardPage.css";
 
 const POMO_FOCUS_DEFAULT = 25;
 const POMO_BREAK_DEFAULT = 5;
+const hasNotification = typeof Notification !== "undefined";
+
+function notifyPomo(title: string, body: string) {
+  if (!hasNotification || Notification.permission !== "granted") return;
+  try { new Notification(title, { body, icon: "/favicon.svg" }); } catch {}
+}
 
 type LayoutMode = "auto" | "portrait" | "landscape";
 type EffectiveLayout = "portrait" | "landscape";
@@ -197,7 +203,7 @@ export function DashboardPage() {
   useEffect(() => {
     if (isDemo) return;
     const unsub = onMessage((msg) => {
-      if (msg.type === "kanban:update") {
+      if (msg.type === "kanban:update" || msg.type === "kanban:sync") {
         const { content, name } = msg.payload as { name?: string; content?: string };
         const parsed = parseTasks(content || "");
 
@@ -216,7 +222,7 @@ if (parsed.length > 0) {
         wsSend({ type: "kanban:ack", payload: {} });
       }
 
-      if (msg.type === "note:update") {
+      if (msg.type === "note:update" || msg.type === "note:sync") {
         const { content } = msg.payload as { title?: string; content?: string };
         if (content) {
           setNoteBlocks(parseMarkdown(content));
@@ -300,9 +306,7 @@ if (parsed.length > 0) {
           pomoTotalRef.current = total;
           setPomoSeconds(total);
           setPomoTotal(total);
-          if (Notification.permission === "granted") {
-            new Notification("番茄钟完成", { body: "休息一下！", icon: "/favicon.svg" });
-          }
+          notifyPomo("番茄钟完成", "休息一下！");
           if (typeof navigator.vibrate === "function") {
             navigator.vibrate([200, 100, 200]);
           }
@@ -314,9 +318,7 @@ if (parsed.length > 0) {
           pomoTotalRef.current = total;
           setPomoSeconds(total);
           setPomoTotal(total);
-          if (Notification.permission === "granted") {
-            new Notification("休息结束", { body: "开始专注！", icon: "/favicon.svg" });
-          }
+          notifyPomo("休息结束", "开始专注！");
           if (typeof navigator.vibrate === "function") {
             navigator.vibrate([200, 100, 200]);
           }
@@ -332,7 +334,7 @@ if (parsed.length > 0) {
 
   const pomoStart = () => {
     if (pomoRunningRef.current) return;
-    if (Notification.permission === "default") {
+    if (hasNotification && Notification.permission === "default") {
       Notification.requestPermission();
     }
     if (pomoRef.current <= 0) {
@@ -685,6 +687,28 @@ function NotesPanel({ noteBlocks }: { noteBlocks: NoteBlock[] }) {
               if (b.type === "li") return <div key={i} className="note-li" dangerouslySetInnerHTML={{ __html: b.value }} />;
               if (b.type === "oli") return <div key={i} className="note-oli" dangerouslySetInnerHTML={{ __html: b.value }} />;
               if (b.type === "quote") return <blockquote key={i} className="note-quote" dangerouslySetInnerHTML={{ __html: b.value }} />;
+              if (b.type === "table") return (
+                <table key={i} className="note-table">
+                  {b.tableHeader && b.tableHeader.length > 0 && (
+                    <thead>
+                      <tr>
+                        {b.tableHeader.map((cell, ci) => (
+                          <th key={ci} style={b.tableAligns?.[ci] && b.tableAligns[ci] !== "left" ? { textAlign: b.tableAligns[ci] } : undefined}>{cell}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                  )}
+                  <tbody>
+                    {b.tableRows?.map((row, ri) => (
+                      <tr key={ri}>
+                        {row.map((cell, ci) => (
+                          <td key={ci} style={b.tableAligns?.[ci] && b.tableAligns[ci] !== "left" ? { textAlign: b.tableAligns[ci] } : undefined}>{cell}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              );
               if (b.type === "code") return <pre key={i} className="note-code"><code>{(b.lines || []).join("\n")}</code></pre>;
               if (b.type === "hr") return <hr key={i} className="note-hr" />;
               return <div key={i} className="note-text" dangerouslySetInnerHTML={{ __html: b.value }} />;

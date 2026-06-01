@@ -26,9 +26,12 @@ export function parseTasks(md: string): TaskItem[] {
 }
 
 export interface NoteBlock {
-  type: "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "li" | "oli" | "quote" | "code" | "hr" | "text";
+  type: "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "li" | "oli" | "quote" | "code" | "hr" | "text" | "table";
   value: string;
   lines?: string[];
+  tableHeader?: string[];
+  tableRows?: string[][];
+  tableAligns?: ("left" | "center" | "right")[];
 }
 
 const HEADING_RE = /^(#{1,6}) (.+)$/;
@@ -99,6 +102,15 @@ export function parseMarkdown(md: string): NoteBlock[] {
       continue;
     }
 
+    if (trimmed.startsWith("|") && trimmed.endsWith("|")) {
+      const tableBlock = tryParseTable(lines, i);
+      if (tableBlock) {
+        blocks.push(tableBlock);
+        i = tableBlock._nextIndex!;
+        continue;
+      }
+    }
+
     if (trimmed.startsWith("> ")) {
       blocks.push({
         type: "quote",
@@ -122,6 +134,58 @@ export function parseMarkdown(md: string): NoteBlock[] {
   }
 
   return blocks;
+}
+
+function tryParseTable(lines: string[], start: number): (NoteBlock & { _nextIndex: number }) | null {
+  const headerRaw = lines[start].trim();
+  const headerCells = parseTableRow(headerRaw);
+  if (headerCells.length === 0) return null;
+
+  if (start + 1 >= lines.length) return null;
+  const sepRaw = lines[start + 1].trim();
+  if (!isTableSeparator(sepRaw)) return null;
+  const aligns = parseTableAligns(sepRaw);
+
+  const rows: string[][] = [];
+  let j = start + 2;
+  while (j < lines.length) {
+    const rowRaw = lines[j].trim();
+    if (!rowRaw.startsWith("|")) break;
+    const cells = parseTableRow(rowRaw);
+    if (cells.length === 0) break;
+    rows.push(cells);
+    j++;
+  }
+
+  return {
+    type: "table",
+    value: "",
+    tableHeader: headerCells,
+    tableRows: rows,
+    tableAligns: aligns,
+    _nextIndex: j,
+  };
+}
+
+function parseTableRow(line: string): string[] {
+  return line
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((c) => c.trim());
+}
+
+function isTableSeparator(line: string): boolean {
+  const cells = parseTableRow(line);
+  return cells.length > 0 && cells.every((c) => /^:?-{3,}:?$/.test(c));
+}
+
+function parseTableAligns(line: string): ("left" | "center" | "right")[] {
+  return parseTableRow(line).map((c) => {
+    if (c.startsWith(":") && c.endsWith(":")) return "center";
+    if (c.endsWith(":")) return "right";
+    return "left";
+  });
 }
 
 const BOLD_RE = /\*\*(.+?)\*\*/g;

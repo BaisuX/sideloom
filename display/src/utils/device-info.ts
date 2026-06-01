@@ -1,6 +1,8 @@
 // 设备默认名称推断
 // 优先级：APK 原生型号 → UA 解析（设备 + 浏览器）→ 兜底
 
+const WEBVIEW_PATTERNS = /^(wv|WebView|WebView\.sw|K|KONA|android|Android)$/i;
+
 function getPlus(): any {
   return typeof window !== "undefined" ? (window as any).plus : undefined;
 }
@@ -15,7 +17,7 @@ function parseDevice(ua: string): string | null {
   const androidMatch = ua.match(/Android[^;]*;\s*[^;]*;\s*([^;)/]+?)(?:\s+Build|[);])/i);
   if (androidMatch) {
     const model = androidMatch[1].trim();
-    if (model && model !== "K") return model;
+    if (model && !WEBVIEW_PATTERNS.test(model)) return model;
   }
   // Android 13+ 隐藏机型时兜底
   if (/Android/i.test(ua)) return "Android";
@@ -86,4 +88,23 @@ export function getDeviceDefaultName(): string {
   // 3) 兜底
   console.log("[Display] DeviceInfo: 走到兜底");
   return "我的设备";
+}
+
+/** 注册 plusready 回调，在 APK 环境下异步获取设备名称 */
+export function onDeviceNameReady(callback: (name: string) => void): void {
+  const plus = getPlus();
+  if (!plus) {
+    callback(getDeviceDefaultName());
+    return;
+  }
+  // 如果 plus.device 已经就绪，直接回调
+  if (plus.device?.model) {
+    callback(getDeviceDefaultName());
+    return;
+  }
+  // 否则等 plusready
+  const handler = () => {
+    callback(getDeviceDefaultName());
+  };
+  document.addEventListener("plusready", handler, { once: true });
 }

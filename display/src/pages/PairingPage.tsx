@@ -4,15 +4,49 @@ import QrScanner from "qr-scanner";
 import { getStore, setStore } from "../utils";
 import { getKnownCoreAddresses, rememberCoreAddress } from "../utils/store";
 import { scanLocalCores, type ScanResult } from "../utils/network-scan";
-import { getDeviceDefaultName } from "../utils/device-info";
+import { getDeviceDefaultName, onDeviceNameReady } from "../utils/device-info";
 import "./PairingPage.css";
+
+function parseHostPort(input: string): { host: string; port: string } {
+  const clean = input.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const parts = clean.split(":");
+  return { host: parts[0] || "", port: parts[1] || "30001" };
+}
+
+function friendlyError(e: unknown): string {
+  if (e instanceof Error) {
+    if (e.message === "Failed to fetch" || e.message.includes("NetworkError")) {
+      return "无法连接到 Core，请检查地址是否正确、Core 是否已启动";
+    }
+    return e.message;
+  }
+  return String(e);
+}
+
+function joinHostPort(host: string, port: string): string {
+  if (!host) return "";
+  return port && port !== "30001" ? `${host}:${port}` : host;
+}
+
+function resolveDeviceName(): Promise<string> {
+  return new Promise((resolve) => {
+    onDeviceNameReady(resolve);
+  });
+}
+
+function buildCleanAddress(host: string, port: string): string {
+  const h = host.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const p = port.trim() || "30001";
+  return `${h}:${p}`;
+}
 
 export function PairingPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
   const [codeInput, setCodeInput] = useState("");
-  const [urlInput, setUrlInput] = useState("");
+  const [hostInput, setHostInput] = useState("");
+  const [portInput, setPortInput] = useState("30001");
   const [nameInput, setNameInput] = useState(() => {
     const detected = getDeviceDefaultName();
     console.log("[Display] DeviceName 初始化", {
@@ -27,7 +61,6 @@ export function PairingPage() {
   const [showForm, setShowForm] = useState(false);
   const [scanResult, setScanResult] = useState<{ core: string; code: string } | null>(null);
 
-  // Core 地址候选列表（历史 + 扫描）
   const [coreOptions, setCoreOptions] = useState<ScanResult[]>(() => {
     return getKnownCoreAddresses().map((address) => ({
       host: address.split(":")[0] || address,
@@ -38,10 +71,21 @@ export function PairingPage() {
   });
   const [networkScanning, setNetworkScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState("");
+  const [dropdownOpen, setDropdownOpen] = useState(false);
   const scanAbortRef = useRef<AbortController | null>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const scannerRef = useRef<QrScanner | null>(null);
+
+  const urlInput = joinHostPort(hostInput, portInput);
+
+  function setUrlFromAddress(address: string) {
+    const first = address.split(",")[0];
+    const { host, port } = parseHostPort(first);
+    setHostInput(host);
+    setPortInput(port);
+  }
 
   function playScanSound() {
     try {
@@ -75,7 +119,13 @@ export function PairingPage() {
 
   useEffect(() => {
     const store = getStore();
-    if (store.baseUrl) setUrlInput(store.baseUrl as string);
+    if (store.baseUrl) {
+      setUrlFromAddress(store.baseUrl as string);
+    }
+
+    onDeviceNameReady((name) => {
+      setNameInput(name);
+    });
 
     let coreParam = searchParams.get("core");
     let codeParam = searchParams.get("code");
@@ -99,8 +149,7 @@ export function PairingPage() {
     }
 
     if (coreParam && codeParam && pairFlag === "1") {
-      // QR code auto-pairing
-      setUrlInput(coreParam);
+      setUrlFromAddress(coreParam);
       setCodeInput(codeParam);
       autoPair(coreParam, codeParam);
     }
@@ -110,8 +159,14 @@ export function PairingPage() {
     setErrMsg("");
     setPairing(true);
 
-    let clean = core.replace(/^https?:\/\//, "").replace(/\/$/, "");
-    if (!clean.includes(":")) clean += ":30001";
+    const deviceName = (await resolveDeviceName()).trim() || "手机";
+
+    const clean = await probeBestCore(core);
+    if (!clean) {
+      setErrMsg("无法连接到 Core，请检查电脑与手机是否在同一网络");
+      setPairing(false);
+      return;
+    }
 
     const httpBase = `http://${clean}`;
     const wsBase = `ws://${clean}/ws`;
@@ -120,7 +175,7 @@ export function PairingPage() {
       const pairResp = await fetch(`${httpBase}/api/clients/pair`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pairingToken: code, name: nameInput.trim() || "手机", role: "display" }),
+        body: JSON.stringify({ pairingToken: code, name: deviceName, role: "display" }),
       });
 
       if (!pairResp.ok) {
@@ -129,14 +184,50 @@ export function PairingPage() {
       }
 
       const { token } = await pairResp.json();
-      setStore({ baseUrl: clean, name: nameInput.trim() || "手机", token, wsUrl: `${wsBase}?token=${token}` });
+      setStore({ baseUrl: clean, name: deviceName, token, wsUrl: `${wsBase}?token=${token}` });
       rememberCoreAddress(clean);
       navigate(`/dashboard?ws=${encodeURIComponent(`${wsBase}?token=${token}`)}`);
     } catch (e) {
-      setErrMsg(e instanceof Error ? e.message : "扫码配对失败，请手动输入");
+      setErrMsg(friendlyError(e));
       setPairing(false);
-      setShowForm(true);
     }
+  }
+
+  async function probeBestCore(core: string): Promise<string | null> {
+    const candidates = core.split(",").map((c) => {
+      let clean = c.replace(/^https?:\/\//, "").replace(/\/$/, "").trim();
+      if (!clean.includes(":")) clean += ":30001";
+      return clean;
+    }).filter(Boolean);
+
+    if (candidates.length === 0) return null;
+
+    if (candidates.length === 1) {
+      try {
+        const resp = await fetch(`http://${candidates[0]}/api/pairing-code`);
+        if (resp.ok) return candidates[0];
+      } catch { /* ignore */ }
+      return null;
+    }
+
+    // Concurrent probe: race all candidates
+    const results = await Promise.allSettled(
+      candidates.map(async (addr) => {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 3000);
+        try {
+          const resp = await fetch(`http://${addr}/api/pairing-code`, { signal: ctrl.signal });
+          if (resp.ok) return addr;
+        } catch { /* ignore */ }
+        finally { clearTimeout(timer); }
+        throw new Error("unreachable");
+      })
+    );
+
+    for (const r of results) {
+      if (r.status === "fulfilled" && r.value) return r.value;
+    }
+    return null;
   }
 
   async function doPair(e?: FormEvent) {
@@ -144,22 +235,19 @@ export function PairingPage() {
     setErrMsg("");
 
     const code = codeInput.trim();
-    const url = urlInput.trim();
     const name = nameInput.trim() || "手机";
+    const clean = buildCleanAddress(hostInput, portInput);
 
     if (!code || code.length !== 6 || !/^\d{6}$/.test(code)) {
       setErrMsg("请输入 6 位数字配对码");
       return;
     }
-    if (!url) {
-      setErrMsg("请输入 Core 地址");
+    if (!hostInput.trim()) {
+      setErrMsg("请输入 Core IP 地址");
       return;
     }
 
     setPairing(true);
-    let clean = url.replace(/^https?:\/\//, "").replace(/\/$/, "");
-    if (!clean.includes(":")) clean += ":30001";
-
     const httpBase = `http://${clean}`;
     const wsBase = `ws://${clean}/ws`;
 
@@ -190,7 +278,7 @@ export function PairingPage() {
       rememberCoreAddress(clean);
       navigate(`/dashboard?ws=${encodeURIComponent(`${wsBase}?token=${token}`)}`);
     } catch (e) {
-      setErrMsg(e instanceof Error ? e.message : "连接失败");
+      setErrMsg(friendlyError(e));
     } finally {
       setPairing(false);
     }
@@ -202,8 +290,9 @@ export function PairingPage() {
     try {
       await tryQrScanner();
       return;
-    } catch (e) {
-      console.warn("[Display] Pairing: qr-scanner 启动失败，尝试原生扫码", e);
+    } catch (e: any) {
+      const msg = e?.message || String(e);
+      console.warn("[Display] Pairing: qr-scanner 启动失败", msg);
     }
 
     const plus = (window as any).plus;
@@ -212,7 +301,7 @@ export function PairingPage() {
       return;
     }
 
-    setErrMsg("无法打开摄像头，请使用手动输入");
+    setErrMsg("摄像头不可用，请使用手动输入（模拟器需 HTTPS）");
     setShowForm(true);
   }
 
@@ -252,7 +341,12 @@ export function PairingPage() {
     );
 
     scannerRef.current = scanner;
-    await scanner.start();
+    try {
+      await scanner.start();
+    } catch (e: any) {
+      stopScan();
+      throw new Error(e?.message || "摄像头启动失败");
+    }
   }
 
   function extractPairingParams(raw: string): { core: string; code: string } | null {
@@ -324,6 +418,18 @@ export function PairingPage() {
     };
   }, []);
 
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    }
+    if (dropdownOpen) {
+      document.addEventListener("mousedown", handleClick);
+    }
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [dropdownOpen]);
+
   function skipDemo() {
     navigate("/dashboard?demo=1");
   }
@@ -345,7 +451,6 @@ export function PairingPage() {
         onProgress: (msg) => setScanProgress(msg),
         signal: ctrl.signal,
       });
-      // 合并去重，历史优先
       const merged = [...coreOptions];
       for (const r of found) {
         if (!merged.find((m) => m.address === r.address)) {
@@ -353,8 +458,8 @@ export function PairingPage() {
         }
       }
       setCoreOptions(merged);
-      if (found.length > 0 && !urlInput) {
-        setUrlInput(found[0].address);
+      if (found.length > 0 && !hostInput) {
+        setUrlFromAddress(found[0].address);
       }
     } finally {
       setNetworkScanning(false);
@@ -367,14 +472,13 @@ export function PairingPage() {
     if (!scanResult) return;
     const { core, code } = scanResult;
     setScanResult(null);
-    setUrlInput(core);
+    setUrlFromAddress(core);
     setCodeInput(code);
     autoPair(core, code);
   }
 
   function cancelScan() {
     setScanResult(null);
-    // 返回扫码界面重新扫
     startCameraScan();
   }
 
@@ -436,29 +540,53 @@ export function PairingPage() {
                 />
                 <small className="pair-form-tip">Obsidian 插件「扫码连接」弹窗中显示</small>
               </label>
-              <label>
-                <span>Core 地址</span>
+              <fieldset className="pair-core-fieldset">
+                <legend>Core 地址</legend>
                 <div className="pair-core-input-row">
                   {coreOptions.length > 0 ? (
-                    <select
-                      className="pair-core-select"
-                      value={coreOptions.find((o) => o.address === urlInput) ? urlInput : ""}
-                      onChange={(e) => {
-                        if (e.target.value === "__manual__") {
-                          setUrlInput("");
-                        } else {
-                          setUrlInput(e.target.value);
-                        }
-                      }}
-                    >
-                      <option value="">— 请选择或输入 —</option>
-                      {coreOptions.map((o) => (
-                        <option key={o.address} value={o.address}>
-                          {o.address} {o.source === "history" ? "· 历史" : "· 新发现"}
-                        </option>
-                      ))}
-                      <option value="__manual__">手动输入...</option>
-                    </select>
+                    <div className="pair-core-dropdown" ref={dropdownRef}>
+                      <button
+                        type="button"
+                        className="pair-core-select"
+                        onClick={() => setDropdownOpen(!dropdownOpen)}
+                      >
+                        <span className="pair-core-select-text">
+                          {(() => {
+                            const sel = coreOptions.find((o) => o.address === urlInput);
+                            if (sel) return `${sel.address} ${sel.source === "history" ? "· 历史" : "· 新发现"}`;
+                            if (!hostInput) return "— 请选择或输入 —";
+                            return urlInput;
+                          })()}
+                        </span>
+                        <svg className={`pair-core-arrow ${dropdownOpen ? "open" : ""}`} width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                      </button>
+                      {dropdownOpen && (
+                        <ul className="pair-core-menu">
+                          {coreOptions.map((o) => (
+                            <li
+                              key={o.address}
+                              className={`pair-core-option ${o.address === urlInput ? "selected" : ""}`}
+                              onClick={() => {
+                                setUrlFromAddress(o.address);
+                                setDropdownOpen(false);
+                              }}
+                            >
+                              {o.address} <span className="pair-core-option-tag">{o.source === "history" ? "· 历史" : "· 新发现"}</span>
+                            </li>
+                          ))}
+                          <li
+                            className="pair-core-option pair-core-option-manual"
+                            onClick={() => {
+                              setHostInput("");
+                              setPortInput("30001");
+                              setDropdownOpen(false);
+                            }}
+                          >
+                            手动输入...
+                          </li>
+                        </ul>
+                      )}
+                    </div>
                   ) : null}
                   <button
                     type="button"
@@ -470,20 +598,34 @@ export function PairingPage() {
                     {networkScanning ? "✕" : "🔍"}
                   </button>
                 </div>
-                <input
-                  type="text"
-                  value={urlInput}
-                  onChange={(e) => setUrlInput(e.target.value)}
-                  placeholder="192.168.1.x:30001"
-                  autoComplete="url"
-                  spellCheck={false}
-                />
+                <div className="pair-ip-port-row">
+                  <input
+                    type="text"
+                    className="pair-ip-input"
+                    value={hostInput}
+                    onChange={(e) => setHostInput(e.target.value)}
+                    placeholder="IP 地址"
+                    autoComplete="url"
+                    spellCheck={false}
+                  />
+                  <span className="pair-colon">:</span>
+                  <input
+                    type="text"
+                    className="pair-port-input"
+                    value={portInput}
+                    onChange={(e) => setPortInput(e.target.value)}
+                    placeholder="端口"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                </div>
                 <small className="pair-form-tip">
                   {networkScanning
                     ? scanProgress || "扫描中..."
                     : scanProgress || "电脑局域网 IP + 端口（默认 30001），可点 🔍 自动扫描"}
                 </small>
-              </label>
+              </fieldset>
               <label>
                 <span>设备名称</span>
                 <input
@@ -512,9 +654,13 @@ export function PairingPage() {
             <div className="scan-confirm-icon">✓</div>
             <h3 className="scan-confirm-title">扫码成功</h3>
             <div className="scan-confirm-info">
-              <div className="scan-confirm-row">
+              <div className="scan-confirm-row scan-confirm-row-addresses">
                 <span className="scan-confirm-label">Core 地址</span>
-                <span className="scan-confirm-value">{scanResult.core}</span>
+                <span className="scan-confirm-value">
+                  {scanResult.core.split(",").map((addr, i) => (
+                    <div key={i} className="scan-confirm-addr">{addr.trim()}</div>
+                  ))}
+                </span>
               </div>
               <div className="scan-confirm-row">
                 <span className="scan-confirm-label">配对码</span>

@@ -1,6 +1,7 @@
 .pairing-screen {
   display: flex; flex-direction: column; align-items: center;
-  justify-content: center; padding: 40px 28px; min-height: 100vh;
+  justify-content: flex-start; padding: 40px 28px 80px; min-height: 100vh;
+  overflow-y: auto;
   background: var(--bg);
 }
 .plogo {
@@ -62,8 +63,13 @@
   gap: 6px;
   align-items: stretch;
 }
-.pair-core-select {
+.pair-core-dropdown {
   flex: 1;
+  min-width: 0;
+  position: relative;
+}
+.pair-core-select {
+  width: 100%;
   min-width: 0;
   padding: 9px 12px;
   border: 1.5px solid var(--border);
@@ -74,16 +80,75 @@
   outline: none;
   font-family: inherit;
   transition: border-color 0.15s;
-  appearance: none;
-  -webkit-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237c8391' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 10px center;
-  padding-right: 32px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  text-align: left;
 }
 .pair-core-select:focus {
   border-color: var(--accent);
   background-color: var(--bg);
+}
+.pair-core-select-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.pair-core-arrow {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform 0.15s;
+}
+.pair-core-arrow.open {
+  transform: rotate(180deg);
+}
+.pair-core-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 4px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  z-index: 50;
+  list-style: none;
+  padding: 4px 0;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.pair-core-option {
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--text-normal);
+  cursor: pointer;
+  transition: background 0.1s;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pair-core-option:hover {
+  background: var(--bg-hover);
+}
+.pair-core-option.selected {
+  color: var(--accent);
+  font-weight: 500;
+}
+.pair-core-option-tag {
+  font-size: 11px;
+  color: var(--text-faint);
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+.pair-core-option-manual {
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+  padding-top: 8px;
+  color: var(--text-muted);
 }
 .pair-scan-btn {
   flex-shrink: 0;
@@ -112,6 +177,60 @@
   font-size: 11px; color: var(--text-muted); font-weight: 600;
   text-transform: uppercase; letter-spacing: 0.04em;
 }
+.pair-core-fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.pair-core-fieldset legend {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0;
+  margin-bottom: 4px;
+}
+.pair-ip-port-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pair-form input.pair-ip-input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-s);
+  font-size: 15px;
+  color: var(--text-normal);
+  background: var(--bg-secondary);
+  outline: none;
+  font-family: inherit;
+  transition: border-color 0.15s;
+}
+.pair-form input.pair-ip-input:focus {
+  border-color: var(--accent);
+  background: var(--bg);
+}
+.pair-form input.pair-port-input {
+  width: 80px;
+  flex-shrink: 0;
+  padding: 11px 10px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-s);
+  font-size: 15px;
+  color: var(--text-normal);
+  background: var(--bg-secondary);
+  outline: none;
+  font-family: inherit;
+  text-align: center;
+  transition: border-color 0.15s;
+}
+.pair-form input.pair-port-input:focus {
+  border-color: var(--accent);
+  background: var(--bg);
+}
 .pair-form input {
   width: 100%; padding: 11px 14px; border: 1.5px solid var(--border);
   border-radius: var(--radius-s); font-size: 15px; color: var(--text-normal);
@@ -120,8 +239,8 @@
 }
 .pair-form input:focus { border-color: var(--accent); background: var(--bg); }
 
-.btn-connect { width: 100%; padding: 11px; font-size: 15px; margin-top: 4px; }
-.btn-connect:disabled { opacity: 0.5; }
+.pair-form .btn-connect { width: 100%; padding: 14px 16px; font-size: 16px; font-weight: 600; margin-top: 4px; }
+.pair-form .btn-connect:disabled { opacity: 0.5; }
 
 .err { font-size: 12px; color: var(--red); margin-top: 10px; text-align: center; }
 
@@ -248,6 +367,16 @@
   word-break: break-all;
   text-align: right;
   max-width: 70%;
+}
+.scan-confirm-row-addresses {
+  align-items: flex-start;
+}
+.scan-confirm-addr {
+  margin-bottom: 2px;
+  line-height: 1.4;
+}
+.scan-confirm-addr:last-child {
+  margin-bottom: 0;
 }
 .scan-confirm-code {
   font-family: var(--font-mono);

@@ -18,16 +18,22 @@
 ### 扫码连接
 - 使用 **qr-scanner** 纯 JS 库（替代原 BarcodeDetector API），跨平台可用
 - 扫码成功后弹出确认弹窗：显示 Core 地址 + 配对码 + **双音"嘀-嗒"提示音 + 振动**
-- 确认后进入配对流程，取消重新扫码
+- **多条 Core 地址换行显示**：Plugin 生成的 QR 中 `core` 参数为多个 LAN IP 时（逗号分隔），确认弹窗逐条换行展示
+- 确认后进入配对流程：**并发探测** 所有候选地址（3s 超时），首个 `GET /api/pairing-code` 200 的地址胜出，全部失败时提示"无法连接到 Core，请检查电脑与手机是否在同一网络"
+- 取消重新扫码；`qr-scanner` 启动失败时回退 HBuilderX 原生 `plus.barcode`，再失败则提示"摄像头不可用，请使用手动输入（模拟器需 HTTPS）"并展开表单
 
 ### 手动输入
 - 顶部提示卡片：「💡 在 Obsidian → Sideloom 面板，点击「扫码连接」查看 Core 地址与配对码」
 - **配对码**：6 位数字，提示"Obsidian 插件「扫码连接」弹窗中显示"
-- **Core 地址**：下拉选择 + 🔍 局域网扫描 + 手动输入
-  - 下拉候选：历史成功 IP + 扫描结果（标注来源）
+- **Core 地址**：自定义下拉 + 🔍 局域网扫描 + 手动输入
+  - **自定义下拉**（`.pair-core-dropdown`）：`button + ul` 取代原 `<select>`，避免 Android WebView 弹原生选择器
+  - 下拉候选：历史成功 IP + 扫描结果（标注 `· 历史` / `· 新发现`），底部固定"手动输入..."项可清空 host/port
+  - 点击外部区域通过 `mousedown` + ref 比对自动关闭
+  - **IP / 端口分两输入框**（`.pair-ip-input` + `.pair-port-input`），中间固定 `:` 分隔符；默认端口 30001，port 与默认相同时 join 简化展示
   - 扫描逻辑：历史 → 本机网段（APK）→ 常见网段（192.168.x / 10.x），并发 40 请求 / 400ms 超时
   - APK 环境使用 `plus.networkinfo.getCurrentIp()` 精确定位本网段
 - **设备名称**：自动识别（见下方设备名说明），用户可修改
+- 错误信息友好化：`Failed to fetch` / `NetworkError` → "无法连接到 Core，请检查地址是否正确、Core 是否已启动"
 - 历史成功 Core 地址写入 `localStorage.knownCores`（最近 5 个，去重）
 
 ## 设备名自动识别
@@ -42,6 +48,10 @@
 
 UA 浏览器识别覆盖：微信 / QQ / UC / Samsung / 小米 / 华为 / Edge / Opera / Vivaldi / Brave / Firefox / Chrome / Safari。
 
+**APK 异步等待**：`onDeviceNameReady(callback)` 导出函数，若 `window.plus` 存在但 `plus.device.model` 尚未就绪时，监听 `plusready` 事件一次性回调；非 APK 环境下同步直接回调。**首次扫码配对时** `autoPair` 改为 `await resolveDeviceName()`，确保 APK 环境拿到真实设备型号再发送 `POST /api/clients/pair`。
+
+**WebView 机型过滤**：`WEBVIEW_PATTERNS` 黑名单排除 `wv / WebView / K / KONA / android / Android` 等 UA 占位机型，避免 WebView 容器被识别为"设备"。
+
 APK 环境不附加浏览器名（已是真实设备型号）。不再沿用 localStorage 的旧名字（防止上次配对的「客厅手机」覆盖自动检测）。
 
 ## 仪表盘三大面板
@@ -55,11 +65,17 @@ APK 环境不附加浏览器名（已是真实设备型号）。不再沿用 loc
 - 模拟时钟（hour/min/sec hands）+ 数字钟（含秒）
 - 公历日期 + 农历日期
 - 番茄钟：进度环、专注/休息切换、完成自动切下一阶段、桌面通知 + 震动
+- **APK 通知兼容**：`notifyPomo()` 辅助函数包裹 `new Notification(...)`，通过 `typeof Notification !== "undefined"` 守卫；HBuilderX 5+ WebView 缺 `Notification` 全局时静默跳过而非抛 `Notification is not defined`
 - 番茄钟设置 Modal（专注时长 / 休息时长）
 
 ### 笔记
-- 接收 `kanban:update`（无任务时）和 `note:update` 消息
-- 渲染 H1-H6 / 有序无序列表 / 引用 / 代码块 / 分隔符 / 内联格式
+- 接收 `kanban:update`（无任务时）和 `note:update` 消息；同时也兼容 `kanban:sync` / `note:sync`（防御性写法，Core 正常会改写为 `update` 类型）
+- 渲染 H1-H6 / 有序无序列表 / 引用 / 代码块 / 分隔符 / **Markdown 表格** / 内联格式
+- **Markdown 表格支持**（`parse.ts` `tryParseTable`）：
+  - 识别条件：行首行尾均为 `|`，下一行为标准分隔行 `:?-+:?( + ...)`
+  - 解析三态字段：`tableHeader: string[]` / `tableRows: string[][]` / `tableAligns: ("left"|"center"|"right")[]`
+  - 渲染为原生 `<table>`；列对齐通过 `text-align` 反映 `:---:` / `---:` / `:---`
+  - 竖屏模式表格加 `data-portrait` 标记，行高 32px，字体 13px
 - 空状态提示
 
 ### 待办
@@ -106,7 +122,7 @@ APK 环境不附加浏览器名（已是真实设备型号）。不再沿用 loc
 |------|--------|------|
 | 跟随系统 | `auto` | 监听 `matchMedia("(orientation: portrait)")` 自动切换 |
 | 竖屏模式 | `portrait` | Tab 条已移除，仅保留底部圆点指示器 + embla 左右循环滑动 |
-| 横屏模式 | `landscape` | 三栏 grid 并排（1fr 1.15fr 1.8fr）|
+| 横屏模式 | `landscape` | 三栏 grid 并排（**0.85fr 1.55fr 1.45fr**）|
 
 ### APK 方向控制
 - `manifest.json` 解锁双方向（portrait-primary + landscape-primary + landscape-secondary）
@@ -131,6 +147,17 @@ APK 环境不附加浏览器名（已是真实设备型号）。不再沿用 loc
 - 客户端持久化：`localStorage["sideloom"]`
 - 历史 Core 地址：`knownCores` 数组，最多 5 个
 - 设备名 / 主题 / 布局 / 番茄钟时长均存 localStorage
+
+## 老旧 WebView 兼容
+
+针对 HBuilderX 5+ / Android Chrome < 111 等老内核 WebView 做的几处规避：
+
+| 问题 | 旧实现 | 新实现 |
+|------|--------|--------|
+| 卡片描边渲染异常 | `border: 1px solid color-mix(in srgb, var(--border) 55%, transparent)` | `border: 1px solid var(--border)`（`color-mix()` 旧版不支持） |
+| 页面纵向溢出 | `html, body, #root { overflow: hidden }` | 仅保留 `width: 100%; height: 100%`，避免番茄钟设置 Modal 等内部滚动被裁 |
+| 缺 `Notification` 全局 | `new Notification(...)` 抛 `ReferenceError` | `notifyPomo()` 辅助函数 + `typeof Notification !== "undefined"` 守卫 |
+| 摄像头启动失败 | 弹原生选择器 | 错误信息"摄像头不可用，请使用手动输入（模拟器需 HTTPS）" |
 
 ## Dock 按钮已知问题与改进建议
 

@@ -21,9 +21,13 @@
 
 /* ---- Grid ---- */
 .main-grid {
-  flex: 1; display: grid;
-  grid-template-columns: 1fr 1.15fr 1.8fr;
-  gap: 10px; padding: 6px 18px 8px; overflow: hidden; min-height: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1.45fr;
+  gap: 10px;
+  padding: 6px 18px 8px;
+  overflow: hidden;
+  min-height: 0;
 }
 .col-left { display: flex; flex-direction: column; gap: 10px; }
 
@@ -102,6 +106,28 @@
 .note-inline-code { font-family: var(--font-mono); font-size: 0.9em; background: var(--bg-secondary); padding: 1px 3px; border-radius: 3px; color: var(--accent); }
 .note-hr { border: none; border-top: 1px solid var(--border); margin: 6px 0; opacity: 0.5; }
 .note-text { display: block; font-size: 10px; color: var(--text-muted); line-height: 1.5; }
+.note-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0;
+  font-size: 10px;
+  color: var(--text-normal);
+}
+.note-table thead { border-bottom: 2px solid var(--border); }
+.note-table th {
+  padding: 4px 8px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.note-table td {
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--border);
+  line-height: 1.4;
+}
+.note-table tbody tr:last-child td { border-bottom: none; }
 
 /* ---- Todo ---- */
 .todo-card { overflow: hidden; }
@@ -270,10 +296,13 @@
 .main-grid.layout-portrait .note-oli { font-size: 12px; }
 .main-grid.layout-portrait .note-code { font-size: 11px; }
 .main-grid.layout-portrait .note-text { font-size: 12px; }
+.main-grid.layout-portrait .note-table { font-size: 12px; }
+.main-grid.layout-portrait .note-table th,
+.main-grid.layout-portrait .note-table td { padding: 5px 10px; }
 
 /* ---- Layout: Landscape (横屏) ---- */
 .main-grid.layout-landscape {
-  grid-template-columns: 1fr 1.15fr 1.8fr;
+  grid-template-columns: 0.85fr 1.55fr 1.45fr;
   gap: 10px; padding: 6px 18px 8px; overflow: hidden; min-height: 0;
 }
 .main-grid.layout-landscape .embla { display: none; }
