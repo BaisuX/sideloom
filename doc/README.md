@@ -9,6 +9,7 @@
 | [implementation-roadmap.md](./implementation-roadmap.md) | **实现路线图**：3 步已全部完成，高优先级改进已全部完成，含验证链路 |
 | [plugin-development.md](./plugin-development.md) | 插件开发进度、功能说明、变更记录 |
 | [usage.md](./usage.md) | **使用说明**：启动步骤、日常使用、故障排查 |
+| [known-issues.md](./known-issues.md) | **已知问题与排查笔记**：已定位的 bug、根因、验证方法、修复方向 |
 
 ## 技术栈
 

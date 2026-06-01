@@ -113,12 +113,15 @@
 
 | 功能 | 优先级 | 说明 |
 |------|--------|------|
-
-> 所有规划功能已全部实现完成。
+| 修复 APK 二维码扫码失效 | 🔴 高 | 详见 [known-issues.md#issue-1](./known-issues.md)。根因：HBuilderX 5+ APK 使用 `file://` 协议导致 `qr-scanner` Web Worker 创建失败。计划采用方案 A：抓 worker promise reject 立即 fallback 到 `plus.barcode` 原生扫码。 |
+| APK 内置调试控制台 | 🟡 中 | 详见 [known-issues.md#issue-2](./known-issues.md)。自写轻量日志面板 + 错误 Toast，方便无 USB 调试环境下查看 silent error。建议在 Issue #1 修复后一并实施。 |
 
 ## 后续改进建议
 
-> 暂无。所有功能已实现完成。
+| 改进项 | 说明 |
+|--------|------|
+| Worker 创建错误的用户可见提示 | 即使采用 fallback 方案，也应在 UI 上提示「正在切换到原生扫码」避免用户以为卡住 |
+| 移除 `tryQrScanner` 的 qr-scanner 依赖 | 若 fallback 方案在 APK 上完全接管，可考虑条件加载 qr-scanner（HBuilderX 检测 + 仅在浏览器环境使用）减少包大小 |
 
 ---
 
