@@ -224,3 +224,29 @@ console.log("[debug] hasCamera =", hasCamera);
 - [MDN - Worker() constructor](https://developer.mozilla.org/en-US/docs/Web/API/Worker/Worker)
 - [DCloud 问答 - uniapp 打包 H5 无法用 file://](https://ask.dcloud.net.cn/question/217878)
 - [CSDN - HBuilderX APK 在 Android 10+ 加载 file:// 失败](https://wenku.csdn.net/answer/9dij3tzgukrg)
+
+---
+
+## 📌 Issue #3: 旧 Android 设备 APK 白屏（HUAWEI nova 3e 等）
+
+**状态**：📋 待排期，详见 [specs/2026-06-02-old-webview-compat.md](./specs/2026-06-02-old-webview-compat.md)
+**影响范围**：HBuilderX 5+ 真机 APK（Android 8 及更早，系统 WebView Chrome 61-64）
+**首次记录**：2026-06-02
+
+### 现象
+
+- 模拟器 / 桌面浏览器 / 新手机 APK 一切正常
+- HUAWEI nova 3e（Android 8 + EMUI 8.0）安装 APK 后**完全白屏**
+- 设备 WebView 因华为/Google 关系紧张长期未更新，停留在 Chrome 64 左右
+
+### 根因
+
+Vite 默认 `build.target: 'esnext'` 不做语法降级。bundle 中残留 4 处 `??`（ES2020），Chrome 80+ 才支持，Chrome 64 解析报 `SyntaxError: Unexpected token ?`，React 树未挂载。
+
+### 修复计划（待排期）
+
+- `vite.config.ts` 加 `build.target: 'chrome61'`
+- `PairingPage.tsx` 1 处 `Promise.allSettled` 改手写实现
+- 重新 build + 真机回归
+
+详见配套 spec。
