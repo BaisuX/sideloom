@@ -113,15 +113,15 @@
 
 | 功能 | 优先级 | 说明 |
 |------|--------|------|
-| 修复 APK 二维码扫码失效 | 🔴 高 | 详见 [known-issues.md#issue-1](./known-issues.md)。根因：HBuilderX 5+ APK 使用 `file://` 协议导致 `qr-scanner` Web Worker 创建失败。计划采用方案 A：抓 worker promise reject 立即 fallback 到 `plus.barcode` 原生扫码。 |
-| APK 内置调试控制台 | 🟡 中 | 详见 [known-issues.md#issue-2](./known-issues.md)。自写轻量日志面板 + 错误 Toast，方便无 USB 调试环境下查看 silent error。建议在 Issue #1 修复后一并实施。 |
+| 修复 APK 二维码扫码失效 | 🔴 高 | 详见 [known-issues.md#issue-1](./known-issues.md)。**已采用方案 A**：qr-scanner 的 `onDecodeError` 触发时检测 `plus.barcode`，有则销毁当前 scanner 并 fallback 到原生扫码。⏸ 待真机验证。 |
+| APK 内置调试控制台 | 🟡 中 | 详见 [known-issues.md#issue-2](./known-issues.md)。**已实施**：环形缓冲 (200+50) + 抽屉面板 (懒加载) + 长按 3s 唤起 + 错误 Toast + clipboard 导出，详见 [specs/2026-06-02-debug-panel-design.md](./specs/2026-06-02-debug-panel-design.md)。 |
 
 ## 后续改进建议
 
 | 改进项 | 说明 |
 |--------|------|
-| Worker 创建错误的用户可见提示 | 即使采用 fallback 方案，也应在 UI 上提示「正在切换到原生扫码」避免用户以为卡住 |
-| 移除 `tryQrScanner` 的 qr-scanner 依赖 | 若 fallback 方案在 APK 上完全接管，可考虑条件加载 qr-scanner（HBuilderX 检测 + 仅在浏览器环境使用）减少包大小 |
+| 移除 `tryQrScanner` 的 qr-scanner 依赖 | 若 fallback 方案在 APK 上完全接管，可考虑条件加载 qr-scanner（HBuilderX 检测 + 仅在浏览器环境使用）减少包大小。当前默认仍走 qr-scanner 以保证非 HBuilderX PWA 场景正常。 |
+| HBuilderX 真机回归测试 | 重新打包 APK 后验证：1) 摄像头打开 2) 自动弹原生扫码 3) 配对码识别后进入 Dashboard。失败时调试控制台「错误」标签应有 `qr-scanner 引擎失败` 记录。 |
 
 ---
 

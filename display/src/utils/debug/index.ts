@@ -32,6 +32,15 @@ export function toggleDebugPanel() {
   getDebugStore().togglePanel();
 }
 
+export function recordDebug(
+  level: "log" | "info" | "warn" | "error",
+  kind: "console" | "fetch" | "ws" | "error",
+  text: string,
+  meta?: Record<string, unknown>,
+) {
+  getDebugStore().record({ level, kind, text, meta });
+}
+
 export function useDebugStore() {
   const store = getDebugStore();
   const [snap, setSnap] = useState(() => store.snapshot());

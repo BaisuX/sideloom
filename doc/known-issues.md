@@ -6,9 +6,10 @@
 
 ## 📌 Issue #1: HBuilderX APK 上二维码扫码无反应
 
-**状态**：🔍 已定位根因，⏸ 待修复
+**状态**：✅ 已修复（方案 A），⏸ 待真机验证
 **影响范围**：HBuilderX 5+ 打包的真机 APK
 **首次记录**：2026-06-01
+**修复提交**：`4e42c9c`（调试控制台） + 本次 fallback 提交
 
 ### 现象
 
@@ -137,6 +138,27 @@ console.log("[debug] hasCamera =", hasCamera);
 - 监听 promise reject → 立即调用 `plus.barcode.scan`
 - 弹出 HBuilderX 原生扫码 UI
 - 识别成功 → 走原有的 `extractPairingParams` 路径 → 触发配对流程
+
+### 已实施的修复
+
+修改 `display/src/pages/PairingPage.tsx` 的 `tryQrScanner`：
+
+1. 给 `QrScanner` 构造函数传入 `onDecodeError` 回调（qr-scanner 内部 `_scanFrame` catch 触发）
+2. 回调内检测 `(window as any).plus?.barcode` 是否存在：
+   - 存在（HBuilderX APK 环境）→ 销毁当前 qr-scanner、提示「扫码引擎不可用，正在切换到系统扫码…」300ms 后调 `startNativeBarcodeScan()`
+   - 不存在（浏览器）→ 保持现状，让 `_onDecodeError` 静默吞掉
+3. `fellBack` 标志位防止重复 fallback（onDecodeError 可能在多帧中重复触发）
+4. 同步通过 `recordDebug("warn", "console", ...)` 记录到调试控制台，方便排查
+
+**为什么用 onDecodeError 而不是预检 engine**：
+- `QrScanner.createQrEngine()` 每次调用都新建 worker，每次都会重复 import，浪费一次
+- onDecodeError 是 qr-scanner 内部自带的失败信号，零额外开销
+- 在 file:// APK 场景下，Worker 加载失败必然触发 onDecodeError；浏览器场景下「找不到二维码」不抛错、不触发
+
+**待真机验证**（需 HBuilderX 5+ 重新打包 APK）：
+- 摄像头是否成功打开
+- 是否自动弹出原生扫码 UI
+- 识别配对码后是否进入 Dashboard
 
 ---
 

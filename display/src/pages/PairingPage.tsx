@@ -6,7 +6,7 @@ import { getKnownCoreAddresses, rememberCoreAddress } from "../utils/store";
 import { scanLocalCores, type ScanResult } from "../utils/network-scan";
 import { getDeviceDefaultName, onDeviceNameReady } from "../utils/device-info";
 import { useLongPress } from "../hooks/useLongPress";
-import { openDebugPanel } from "../utils/debug";
+import { openDebugPanel, recordDebug } from "../utils/debug";
 import "./PairingPage.css";
 
 function parseHostPort(input: string): { host: string; port: string } {
@@ -325,9 +325,11 @@ export function PairingPage() {
       throw new Error("视频元素未就绪");
     }
 
+    let fellBack = false;
     const scanner = new QrScanner(
       video,
       (result) => {
+        if (fellBack) return;
         const params = extractPairingParams(result.data);
         if (params) {
           stopScan();
@@ -342,6 +344,30 @@ export function PairingPage() {
         highlightCodeOutline: true,
         preferredCamera: "environment",
         maxScansPerSecond: 5,
+        onDecodeError: (err) => {
+          if (fellBack) return;
+          const plus = (window as any).plus;
+          if (!plus?.barcode) return;
+          fellBack = true;
+          const msg = err instanceof Error ? err.message : String(err);
+          console.warn(
+            "[Display] Pairing: qr-scanner 引擎失败，fallback plus.barcode",
+            msg
+          );
+          recordDebug("warn", "console", `qr-scanner 引擎失败: ${msg}，fallback plus.barcode`);
+          if (scannerRef.current) {
+            try {
+              scannerRef.current.stop();
+              scannerRef.current.destroy();
+            } catch {
+              /* noop */
+            }
+            scannerRef.current = null;
+          }
+          setScanning(false);
+          setErrMsg("扫码引擎不可用，正在切换到系统扫码…");
+          setTimeout(() => startNativeBarcodeScan(), 300);
+        },
       }
     );
 
