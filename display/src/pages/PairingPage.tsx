@@ -346,10 +346,14 @@ export function PairingPage() {
         maxScansPerSecond: 5,
         onDecodeError: (err) => {
           if (fellBack) return;
+          const msg = err instanceof Error ? err.message : String(err);
+          // "No QR code found" 是 qr-scanner 内部对未识别二维码的约定常量，
+          // 属于正常扫描 miss，不是引擎失败。qr-scanner 默认 _onDecodeError
+          // 也会过滤这个值（qr-scanner.min.js `_onDecodeError(a){a!==e.NO_QR_CODE_FOUND&&console.log(a)}`）。
+          if (msg === QrScanner.NO_QR_CODE_FOUND) return;
           const plus = (window as any).plus;
           if (!plus?.barcode) return;
           fellBack = true;
-          const msg = err instanceof Error ? err.message : String(err);
           console.warn(
             "[Display] Pairing: qr-scanner 引擎失败，fallback plus.barcode",
             msg
