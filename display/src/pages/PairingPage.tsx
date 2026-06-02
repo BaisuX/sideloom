@@ -1,10 +1,12 @@
-import { useState, useEffect, FormEvent, useRef } from "react";
+import { useState, useEffect, FormEvent, useRef, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import QrScanner from "qr-scanner";
 import { getStore, setStore } from "../utils";
 import { getKnownCoreAddresses, rememberCoreAddress } from "../utils/store";
 import { scanLocalCores, type ScanResult } from "../utils/network-scan";
 import { getDeviceDefaultName, onDeviceNameReady } from "../utils/device-info";
+import { useLongPress } from "../hooks/useLongPress";
+import { openDebugPanel } from "../utils/debug";
 import "./PairingPage.css";
 
 function parseHostPort(input: string): { host: string; port: string } {
@@ -77,6 +79,9 @@ export function PairingPage() {
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const scannerRef = useRef<QrScanner | null>(null);
+  const logoRef = useRef<HTMLImageElement>(null);
+  const openDebug = useCallback(() => openDebugPanel(), []);
+  useLongPress(logoRef, 3000, openDebug);
 
   const urlInput = joinHostPort(hostInput, portInput);
 
@@ -484,7 +489,7 @@ export function PairingPage() {
 
   return (
     <div className="pairing-screen">
-      <img className="plogo" src="./icon.png" alt="Sideloom" />
+      <img className="plogo" ref={logoRef} src="./icon.png" alt="Sideloom" />
       <h1 className="ptitle">Sideloom Display</h1>
       <p className="psub">连接电脑上的 Core 服务，<br />将本设备变成待办清单展示屏</p>
 

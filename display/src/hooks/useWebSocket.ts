@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { getDebugStore } from "../utils/debug";
 
 type WsEvent =
   | { type: "connected" }
@@ -16,6 +17,14 @@ let disconnectTime = 0;
 
 function notify(e: WsEvent) {
   listeners.forEach((fn) => fn(e));
+}
+
+function shortPayload(data: unknown): string {
+  try {
+    return JSON.stringify(data).slice(0, 200);
+  } catch {
+    return String(data).slice(0, 200);
+  }
 }
 
 function scheduleReconnect() {
@@ -41,16 +50,38 @@ function scheduleReconnect() {
       disconnectTime = 0;
       reconnectTimer = null;
       notify({ type: "connected" });
+      getDebugStore().recordWs({ wsType: "open", direction: "in" });
     };
-    wsInstance.onclose = () => {
+    wsInstance.onclose = (e) => {
       wsInstance = null;
       reconnectDelay = Math.min(reconnectDelay * 2, 30000);
       reconnectTimer = setTimeout(attempt, reconnectDelay);
       notify({ type: "disconnected" });
+      getDebugStore().recordWs({
+        wsType: "close",
+        direction: "in",
+        wsPayload: `code=${e.code} reason=${e.reason || "(none)"}`,
+      });
     };
-    wsInstance.onerror = () => { /* close will fire */ };
+    wsInstance.onerror = () => {
+      getDebugStore().recordWs({ wsType: "error", direction: "in" });
+    };
     wsInstance.onmessage = (e) => {
-      try { notify({ type: "message", data: JSON.parse(e.data) }); } catch (e) { console.error("[Display] WS: 消息 JSON 解析失败", e); }
+      let parsed: Record<string, unknown> | null = null;
+      try {
+        parsed = JSON.parse(e.data);
+      } catch (err) {
+        console.error("[Display] WS: 消息 JSON 解析失败", err);
+        return;
+      }
+      if (!parsed || typeof parsed !== "object") return;
+      notify({ type: "message", data: parsed });
+      const t = typeof parsed.type === "string" ? parsed.type : "unknown";
+      getDebugStore().recordWs({
+        wsType: t,
+        direction: "in",
+        wsPayload: shortPayload(parsed),
+      });
     };
   }
 
@@ -73,20 +104,47 @@ export function wsConnect(url: string) {
     reconnectDelay = 1000;
     disconnectTime = 0;
     notify({ type: "connected" });
+    getDebugStore().recordWs({ wsType: "open", direction: "in" });
   };
-  wsInstance.onclose = () => {
+  wsInstance.onclose = (e) => {
     wsInstance = null;
     scheduleReconnect();
+    getDebugStore().recordWs({
+      wsType: "close",
+      direction: "in",
+      wsPayload: `code=${e.code} reason=${e.reason || "(none)"}`,
+    });
   };
-  wsInstance.onerror = () => { /* close will fire */ };
+  wsInstance.onerror = () => {
+    getDebugStore().recordWs({ wsType: "error", direction: "in" });
+  };
   wsInstance.onmessage = (e) => {
-    try { notify({ type: "message", data: JSON.parse(e.data) }); } catch (e) { console.error("[Display] WS: 消息 JSON 解析失败", e); }
+    let parsed: Record<string, unknown> | null = null;
+    try {
+      parsed = JSON.parse(e.data);
+    } catch (err) {
+      console.error("[Display] WS: 消息 JSON 解析失败", err);
+      return;
+    }
+    if (!parsed || typeof parsed !== "object") return;
+    notify({ type: "message", data: parsed });
+    const t = typeof parsed.type === "string" ? parsed.type : "unknown";
+    getDebugStore().recordWs({
+      wsType: t,
+      direction: "in",
+      wsPayload: shortPayload(parsed),
+    });
   };
 }
 
 export function wsSend(obj: Record<string, unknown>) {
   if (wsInstance?.readyState === WebSocket.OPEN) {
     wsInstance.send(JSON.stringify(obj));
+    getDebugStore().recordWs({
+      wsType: typeof obj.type === "string" ? obj.type : "unknown",
+      direction: "out",
+      wsPayload: shortPayload(obj),
+    });
   }
 }
 

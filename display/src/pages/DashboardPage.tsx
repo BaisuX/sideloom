@@ -5,6 +5,8 @@ import { useWebSocket, wsSend } from "../hooks/useWebSocket";
 import { parseTasks, parseMarkdown, PRIO_LABEL } from "../utils/parse";
 import { getDateInfo, formatPomo } from "../utils/time";
 import { getStore, setStore } from "../utils/store";
+import { useLongPress } from "../hooks/useLongPress";
+import { openDebugPanel } from "../utils/debug";
 import type { TaskItem } from "../utils/parse";
 import type { NoteBlock } from "../utils/parse";
 import "./DashboardPage.css";
@@ -448,12 +450,16 @@ if (parsed.length > 0) {
     window.dispatchEvent(new Event("storage"));
   }
 
+  const statusDotRef = useRef<HTMLSpanElement>(null);
+  const openDebug = useCallback(() => openDebugPanel(), []);
+  useLongPress(statusDotRef, 3000, openDebug);
+
   return (
     <div className="dashboard" style={{ transform: `translate(${burnShift}px, ${burnShift}px)` }}>
       {/* Status Bar */}
       <div className="status-bar">
         <div className="status-left">
-          <span className={`status-dot ${connected || isDemo ? "on" : retryIn !== null ? "reconnecting" : "off"}`} />
+          <span ref={statusDotRef} className={`status-dot ${connected || isDemo ? "on" : retryIn !== null ? "reconnecting" : "off"}`} />
           <span className="status-text">
             {isDemo ? "演示模式" : connected ? "已连接" : retryIn !== null ? `重连中 (${retryIn}s)` : "未连接 · 数据可能过期"}
           </span>
