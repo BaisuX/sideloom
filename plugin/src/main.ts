@@ -37,10 +37,10 @@ export default class SideloomPlugin extends Plugin {
     this.addSettingTab(new SideloomSettingTab(this.app, this));
 
     // 监听 Obsidian 主题切换
-    const observer = new MutationObserver(() => {
+    this.themeObserver = new MutationObserver(() => {
       this.sendThemeUpdate();
     });
-    observer.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    this.themeObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
 
     this.app.workspace.onLayoutReady(() => {
       if (!this.settings.modeSelected) {

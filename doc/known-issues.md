@@ -250,3 +250,174 @@ Vite 默认 `build.target: 'esnext'` 不做语法降级。bundle 中残留 4 处
 - 重新 build + 真机回归
 
 详见配套 spec。
+
+---
+
+## 📌 Issue #4: HBuilderX APK 启动期 `unhandledrejection`（ServiceWorker 注册失败）
+
+**状态**：✅ 已修复，⏸ 待真机验证
+**影响范围**：HBuilderX 5+ 真机 APK（file:// 协议）
+**首次记录**：2026-06-02
+**关联 Issue**：与 Issue #1 在同一真机测试中暴露
+
+### 现象
+
+- HBuilderX 真机 APK 启动后，调试控制台「错误」标签出现：
+  ```
+  TypeError: Failed to register a ServiceWorker:
+    The URL protocol of the current origin ('file://') is not supported.
+      at file:///android_asset/apps/H5605BF51/www/registerSW.js:1:98
+  ```
+- 来源标记为 `unhandledrejection`
+- 是否导致「点击扫码闪退」未单独验证，但理论上会污染 JS 上下文（取决于 WebView 严格度）
+
+### 根因
+
+| 证据 | 内容 |
+|------|------|
+| `display/dist/registerSW.js`（136B）| 由 vite-plugin-pwa `autoUpdate` 模式自动生成，**缺少 `.catch()`** |
+| `display/dist/index.html` L15 | `<script id="vite-plugin-pwa:register-sw" src="./registerSW.js">` 自动注入 |
+| W3C ServiceWorker 规范 | ServiceWorker 仅允许在 `http://` / `https://` 注册，file:// 下 `navigator.serviceWorker.register()` 直接 reject |
+| HBuilderX APK 协议 | `file:///android_asset/apps/H5605BF51/www/`，**非 secure context** |
+
+**机制**：
+1. vite-plugin-pwa 在 `vite build` 时自动生成 `registerSW.js` 并插入到 `index.html`
+2. 脚本对 `navigator.serviceWorker.register()` 的返回 Promise **没有任何错误处理**
+3. file:// 协议下 register() reject 成 TypeError
+4. 触发 `unhandledrejection` 事件
+5. Chromium 默认仅 `console.error` 记录，但部分 Android WebView 版本（含 HBuilderX 包装）会进一步处理，潜在导致 JS 上下文异常
+
+### 与 Issue #1 的区别
+
+| 维度 | Issue #1 | Issue #4 |
+|------|---------|----------|
+| 触发时机 | 用户点扫码后 | 应用启动时（page load） |
+| 触发原因 | qr-scanner Worker 跨 file:// 加载失败 | vite-plugin-pwa SW 注册在 file:// 失败 |
+| 现象 | 摄像头能开但扫不到 | 控制台 unhandledrejection 噪声 |
+| 修复 | onDecodeError 兜底 plus.barcode | 禁用自动注册 + 手写协议判断 |
+| 独立验证 | 需要点扫码 | 启动即可观察控制台 |
+
+### 修复
+
+| 文件 | 改动 |
+|------|------|
+| `display/vite.config.ts` | `VitePWA({ ..., injectRegister: false })` — 禁掉自动注入 |
+| `display/index.html` | 新增 inline `<script>`：仅在 `https?://` 协议下注册，且带 `.catch()` |
+| `display/dist/registerSW.js` | 删除（不再生成，APK 包减少 136B）|
+| `display/dist/sw.js` + `workbox-*.js` | 保留（HTTPS PWA 部署仍可用）|
+
+**修复后行为**：
+
+| 部署环境 | 协议 | SW 注册 | 结果 |
+|----------|------|---------|------|
+| HBuilderX APK | file:// | ❌ 跳过 | 无 unhandledrejection |
+| Mumu / HBuilderX dev | http://localhost:30002 | ✅ 注册 | 无变化 |
+| HTTPS PWA 部署 | https:// | ✅ 注册 | SW 缓存生效 |
+
+**待真机验证**：重新打包后启动 APK，调试控制台「错误」标签不应有 `Failed to register a ServiceWorker` 记录。
+
+---
+
+## 📌 Issue #5: HBuilderX APK 冷启动扫码 `视频元素未就绪`
+
+**状态**：✅ 已修复，⏸ 待真机验证
+**影响范围**：所有 HBuilderX 真机 APK（特别是冷启动后**第一次**点扫码）
+**首次记录**：2026-06-02
+**关联 Issue**：与 Issue #1、#4 在同一真机测试中暴露
+
+### 现象
+
+- HBuilderX APK 冷启动后，第一次点击「扫码连接」
+- 调试控制台打印：
+  ```
+  WRN  [Display] Pairing: qr-scanner 启动失败 视频元素未就绪
+  ```
+- 后续点击不再复现（热路径下 React commit 很快）
+
+### 根因
+
+`PairingPage.tryQrScanner` 旧实现：
+
+```ts
+setScanning(true);
+await new Promise((r) => requestAnimationFrame(r));  // 只等 1 帧
+
+const video = videoRef.current;
+if (!video) {
+  setScanning(false);
+  throw new Error("视频元素未就绪");
+}
+```
+
+**为什么 1 帧不够**：
+1. `setScanning(true)` 调度 React re-render
+2. 冷启动 + HBuilderX WebView 初始化期间，主线程繁忙
+3. React 19 commit + ref 赋值在 1 帧内未完成
+4. 后续 `await QrScanner.hasCamera()` 是 async，期间 WebView 还在做其他初始化工作
+5. 下一个 rAF 触发时，video 元素仍未挂载
+
+**为什么模拟器不复现**：
+- Mumu 模拟器基于 x86 Chromium，主线程空闲率高
+- 真机 ARM CPU + 移动 WebView 启动开销更大
+
+### 修复
+
+`PairingPage.tryQrScanner` 改为轮询 30 帧（~500ms）：
+
+```ts
+setScanning(true);
+
+let video = videoRef.current;
+let attempts = 0;
+const maxAttempts = 30;
+while (!video && attempts < maxAttempts) {
+  await new Promise((r) => requestAnimationFrame(r));
+  video = videoRef.current;
+  attempts++;
+}
+
+if (!video) {
+  setScanning(false);
+  throw new Error("视频元素未就绪");
+}
+```
+
+**为什么不直接用 useEffect**：
+- 现有代码把 scanner 生命周期（onDecode / options / cleanup）与 button onClick 紧密耦合
+- useEffect 重构需提取 scanner 构造 + cleanup，影响 ~50 行
+- 轮询方案：~8 行改动、零行为变化、与现有 fallback 链兼容
+- 500ms 上限保证失败时仍能 fallback 到 plus.barcode
+
+**待真机验证**：冷启动后第一次点扫码，应能正常打开摄像头（或 fallback 到 plus.barcode），无「视频元素未就绪」错误。
+
+---
+
+## 📌 Issue #6: 代码审查发现的 3 个 Critical 问题
+
+**状态**：✅ 已修复
+**发现日期**：2026-06-02
+**来源**：最近 5 个提交的代码审查
+
+### Issue #6a: themeObserver 内存泄漏
+
+**文件**：`plugin/src/main.ts:40-43`
+
+`observer` 是局部变量，`this.themeObserver`（第 17 行声明）从未赋值。`onunload()` 中 `this.themeObserver?.disconnect()` 永远是空操作。每次插件重载都会累积一个新的 MutationObserver，造成内存泄漏。
+
+**修复**：`const observer = ...` → `this.themeObserver = ...`
+
+### Issue #6b: pushAllFiles 忽略发送结果
+
+**文件**：`plugin/src/view.ts:296-308`
+
+`sendKanbanSync` 已改为返回 `boolean`，但 `pushAllFiles` 中忽略返回值。WS 断连时仍显示"已推送 N 份清单"，与实际不符。
+
+**修复**：检查 `sendKanbanSync` 返回值，仅成功时 `pushed++`。
+
+### Issue #6c: NotePushModal.onChooseItem 未检查发送结果
+
+**文件**：`plugin/src/view.ts:1483-1492`
+
+与 `pushCurrentNote`（第 787 行）不一致：`pushCurrentNote` 已检查 `sendNoteSync` 返回值，但 `NotePushModal.onChooseItem` 未检查。WS 断连时仍显示"已推送"。
+
+**修复**：检查 `sendNoteSync` 返回值，失败时显示错误提示。

@@ -299,8 +299,9 @@ this.updateTime();
         const lines = raw.split("\n");
         const taskLines = lines.filter((l) => TASK_LINE_RE.test(l));
         if (taskLines.length > 0) {
-          this.plugin.sendKanbanSync(this.fileName(f.path), taskLines.join("\n"));
-          pushed++;
+          if (this.plugin.sendKanbanSync(this.fileName(f.path), taskLines.join("\n"))) {
+            pushed++;
+          }
         }
       } catch (e) {
         console.error("[Sideloom] View: 推送文件失败", f.path, e);
@@ -1486,8 +1487,12 @@ class NotePushModal extends FuzzySuggestModal<string> {
         new Notice("Sideloom: 该笔记无内容");
         return;
       }
-      this.plugin.sendNoteSync(item, content);
-      new Notice(`Sideloom: 已推送「${item}」`);
+      const sent = this.plugin.sendNoteSync(item, content);
+      if (sent) {
+        new Notice(`Sideloom: 已推送「${item}」`);
+      } else {
+        new Notice("Sideloom: 未连接 Core，无法推送");
+      }
     });
   }
 }
