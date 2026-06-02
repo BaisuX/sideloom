@@ -42,25 +42,35 @@ interface WSMessage {
 
 不需要 `id`、`version`、`correlationId`、`occurredAt`、`source`、`actor`、`target`、`auth` 等字段。
 
-### 2.2 消息类型（全部 7 个）
+### 2.2 消息类型（全部 10 个）
 
 | type | 方向 | 说明 |
 |------|------|------|
-| `kanban:sync` | Producer → Core | 插件同步待办内容 |
-| `kanban:update` | Core → Display | 推送内容到手机 |
+| `kanban:sync` | Producer → Core | 插件同步待办内容（Markdown 文本） |
+| `kanban:update` | Core → Display | 推送待办内容到手机 |
 | `kanban:ack` | Display → Core | 手机确认收到 |
+| `kanban:task-update` | Display → Core → Producer | 手机勾选/取消/修改单条任务后回传，Plugin 写回 `.md` |
+| `note:sync` | Producer → Core | 插件同步非待办笔记内容（Markdown 文本） |
+| `note:update` | Core → Display | 推送笔记内容到手机（待办以外） |
 | `theme:update` | Producer → Core → Display | Obsidian 主题变化（含 CSS 变量） |
 | `device:online` | Core → Producer | 设备上线 |
 | `device:offline` | Core → Producer | 设备离线 |
 | `sync:status` | Core → Producer | 同步结果（delivered/failed） |
 
-### 2.3 REST（3 个接口）
+> Display 对 `kanban:sync` 和 `kanban:update`、`note:sync` 和 `note:update` 一视同仁处理（`DashboardPage.tsx:206, 225`），因为 Core 总是在转发前/收单时变换 type；Plugin 只发 `sync`，Display 只发 `update/ack/task-update`。
+
+### 2.3 REST（6 个接口）
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| POST | `/api/clients/pair` | 手机配对，获取 token |
+| POST | `/api/clients/pair` | 手机配对，获取 token + wsUrl |
 | GET | `/api/clients` | 已配对设备列表 + 在线状态 |
+| DELETE | `/api/clients/:id` | 吊销指定设备（从 `clients.json` 移除） |
+| POST | `/api/clients/cleanup` | 清理离线设备，body `{ olderThanDays?: number \| null }`，`null` = 全部离线 |
 | GET | `/api/pairing-code` | 获取当前配对码 |
+| POST | `/api/pairing-code/regenerate` | 手动刷新配对码（运行中也可触发） |
+
+> 配对码默认每 30 分钟自动刷新（`core/src/index.ts:212`），REST 刷新只是手动入口。配对接口自带 IP 限流（5 次/分钟，`core/src/index.ts:43-60`）。所有接口返回 `Access-Control-Allow-Origin: *`，CORS 预检直接 204。
 
 ### 2.4 完整交互流
 

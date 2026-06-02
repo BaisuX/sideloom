@@ -162,3 +162,16 @@ core/ws-hub.ts 转发 → plugin 收到 sync:status delivered
 | 推送后手机没反应 | 手机是否在线（插件仪表盘右侧查看）？手机是否在仪表盘页面？ |
 | Core 启动失败 | 端口 30001 是否被占用？`lsof -i:30001` 检查 |
 | 清除所有配对 | 删除 `~/.sideloom/clients.json`，Core 重启后重新配对 |
+| 排查手机端问题 | 长按配对页 logo / 仪表盘状态圆点 3 秒唤起调试控制台，查看 Console / 网络 / WS / 错误 tab。详见 [display-features.md#调试控制台内置](./display-features.md) |
+| HBuilderX APK 扫码无反应 | 应已自动 fallback 到原生扫码；如未触发，查看调试控制台「错误」标签 |
+
+## 调试 Display
+
+Display 内置了一个轻量调试控制台，方便在无 USB / 无 Chrome DevTools 环境下排查 silent error：
+
+- **唤起**：长按配对页顶部 logo 3 秒，或长按仪表盘状态栏左侧圆点 3 秒（会振动反馈）
+- **功能**：5 个 tab（全部 / Console / 网络 / WS / 错误），每 tab 显示条目数；点击行展开完整 meta；「导出」复制 JSON 到剪贴板
+- **错误 Toast**：新错误自动弹 3 秒右下角浮窗，最多堆叠 3 个；点击跳转错误 tab
+- **拦截范围**：`console.*` / `window.fetch` / WebSocket 关键事件 / `window.onerror` / `unhandledrejection`
+
+设计细节和模块划分见 [specs/2026-06-02-debug-panel-design.md](./specs/2026-06-02-debug-panel-design.md)。

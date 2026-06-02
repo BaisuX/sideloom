@@ -88,6 +88,20 @@ Display 需要与 Core 中转服务通过 WebSocket 通信，必须在 manifest.
 
 ### 调试
 
-- 实机调试：HBuilderX → 运行 → 运行到手机，可在控制台查看日志
-- Core 地址：在 Display 的配对页面输入 `http://<电脑IP>:30001`
-- 确保手机和电脑在同一局域网
+- **内置调试控制台**（推荐，无需 USB）：在 Display 中**长按配对页顶部 logo 3 秒**（首次进入）或**长按仪表盘状态栏圆点 3 秒**唤起抽屉面板。5 个 tab：全部 / Console / 网络 / WS / 错误，支持复制 JSON 到剪贴板。详见 [display-features.md#调试控制台内置](./display-features.md)
+- **HBuilderX 调试**：HBuilderX → 运行 → 运行到手机，可在控制台查看日志
+- **远程日志**：调试控制台「导出」按钮复制完整 JSON 日志，可贴到 issue / 邮件
+- **Core 地址**：在 Display 的配对页面输入 `http://<电脑IP>:30001`
+- **确保手机和电脑在同一局域网**
+
+### 已知问题：qr-scanner Worker 在 `file://` 协议下被拦截
+
+HBuilderX 5+ APK 使用 `file://` 协议加载应用，Chromium WebView v130+ 把每个 `file://` 文档视作独立的 opaque origin，导致 `qr-scanner` 的 `import("./qr-scanner-worker.min.js")` 跨 origin 拦截、Worker 创建失败。表现为摄像头能开、UI 显示正常，但**扫任何二维码都没反应**，控制台无任何错误（`qr-scanner` 内部 try/catch 静默吞错）。
+
+**已自动处理**（[known-issues.md#issue-1](./known-issues.md) 方案 A）：`PairingPage.tryQrScanner` 传入 `onDecodeError` 回调，引擎失败时检测 `(window as any).plus?.barcode`，存在（HBuilderX APK）则销毁当前 scanner、提示"正在切换到系统扫码"300ms 后调 `plus.barcode.scan()` 走 HBuilderX 原生扫码。**用户感知**：扫码页会多停留 300ms，然后弹原生扫码 UI。
+
+**验证清单**（重新打包后必测）：
+1. 摄像头是否成功打开
+2. 是否自动弹出 HBuilderX 原生扫码 UI
+3. 识别配对码后是否进入 Dashboard
+4. 失败时调试控制台「错误」标签应有 `qr-scanner 引擎失败` 记录

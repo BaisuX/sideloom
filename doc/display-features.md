@@ -21,6 +21,7 @@
 - **多条 Core 地址换行显示**：Plugin 生成的 QR 中 `core` 参数为多个 LAN IP 时（逗号分隔），确认弹窗逐条换行展示
 - 确认后进入配对流程：**并发探测** 所有候选地址（3s 超时），首个 `GET /api/pairing-code` 200 的地址胜出，全部失败时提示"无法连接到 Core，请检查电脑与手机是否在同一网络"
 - 取消重新扫码；`qr-scanner` 启动失败时回退 HBuilderX 原生 `plus.barcode`，再失败则提示"摄像头不可用，请使用手动输入（模拟器需 HTTPS）"并展开表单
+- **APK Worker fallback**（`PairingPage.tsx` `tryQrScanner`）：`qr-scanner` 的 Worker 在 HBuilderX 5+ APK 的 `file://` 协议下被 opaque origin 拦截，创建失败会触发 `onDecodeError`。回调内检测 `(window as any).plus?.barcode`，存在则销毁当前 scanner、提示"正在切换到系统扫码"300ms 后调 `startNativeBarcodeScan()`，浏览器环境无 `plus.barcode` 时静默吞错。详见 [known-issues.md#issue-1](./known-issues.md)。
 
 ### 手动输入
 - 顶部提示卡片：「💡 在 Obsidian → Sideloom 面板，点击「扫码连接」查看 Core 地址与配对码」
@@ -158,6 +159,54 @@ APK 环境不附加浏览器名（已是真实设备型号）。不再沿用 loc
 | 页面纵向溢出 | `html, body, #root { overflow: hidden }` | 仅保留 `width: 100%; height: 100%`，避免番茄钟设置 Modal 等内部滚动被裁 |
 | 缺 `Notification` 全局 | `new Notification(...)` 抛 `ReferenceError` | `notifyPomo()` 辅助函数 + `typeof Notification !== "undefined"` 守卫 |
 | 摄像头启动失败 | 弹原生选择器 | 错误信息"摄像头不可用，请使用手动输入（模拟器需 HTTPS）" |
+| qr-scanner Worker 在 `file://` 下被拦截（APK） | 摄像头能开但扫码无反应 | `onDecodeError` 回调检测 `plus.barcode` → fallback 原生扫码。详见 `known-issues.md#issue-1` |
+| `AbortSignal.any()` 低版本 Android WebView 不支持 | — | `utils/network-scan.ts` 自带 polyfill |
+
+## 调试控制台（内置）
+
+无 USB / 无 Chrome DevTools 环境下也能排查 silent error。设计详见 [specs/2026-06-02-debug-panel-design.md](./specs/2026-06-02-debug-panel-design.md)。
+
+### 唤起方式
+
+| 入口 | 操作 | 触发场景 |
+|------|------|----------|
+| 配对页 logo（`PairingPage.tsx:487`）| 长按 3 秒 | 新用户首次打开 |
+| 仪表盘状态栏圆点（`DashboardPage.tsx:456`）| 长按 3 秒 | 日常使用中 |
+
+触发时调用 `navigator.vibrate?.(50)` 触觉反馈，避免误触。
+
+### 拦截范围
+
+- `console.log / info / warn / error` —— 调用时**先打原始 console 再记录**，避免内部 throw 影响业务
+- `window.fetch` —— 记录 URL/方法/状态/耗时/响应前 200 字；只对 `content-type: json/text/xml` 读 body 防大响应撑内存
+- WebSocket —— 不全局 patch 构造函数，改在 `hooks/useWebSocket.ts` 5 处显式埋点（`onopen` / `onclose` / `onerror` / `onmessage` 解析后 / `send`）
+- `window.onerror` + `unhandledrejection` —— 静默异常兜底
+
+### 面板功能
+
+- 5 个 tab：**全部 / Console / 网络 / WS / 错误**，每 tab 显示条目数
+- 点击行展开 meta 详情（stack / 完整 URL / 完整 payload）
+- 「导出」按钮：复制 JSON 到剪贴板，APK 兜底 `mailto:` 链接
+- 「清空」按钮
+- 「×」关闭
+
+### 错误 Toast
+
+新错误自动弹 3 秒浮窗（右下角，最多 3 个堆叠），点击跳转错误 tab。普通用户感知不到，需要时才有用。
+
+### 存储策略
+
+- 主队列：200 条 FIFO 环形缓冲
+- 错误队列：50 条额外缓冲，独立淘汰
+- **不持久化**到 localStorage / plus.io；刷新即清空（YAGNI）
+
+### 体积
+
+| 模块 | 实际 gzipped | 预算 |
+|------|-------------|------|
+| store + patchers + index + Toast | 首屏 chunk ~2.5 KB | < 2 KB ⚠️ 略超 |
+| DebugPanel (懒加载 chunk) | 1.46 KB | ≤ 5 KB |
+| debug.css | 1.10 KB | ≤ 5 KB |
 
 ## Dock 按钮已知问题与改进建议
 
