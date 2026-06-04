@@ -10,6 +10,21 @@
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1a1b23" media="(prefers-color-scheme: dark)" />
     <title>Sideloom Display</title>
+    <script>
+      try {
+        var boot = JSON.parse(localStorage.getItem('__sideloom_debug__') || '[]');
+        boot.push({ i: Date.now(), t: Date.now(), l: 'log', k: 'console', x: '[boot] html_loaded at ' + new Date().toISOString() });
+        if (boot.length > 100) boot = boot.slice(-100);
+        localStorage.setItem('__sideloom_debug__', JSON.stringify(boot));
+      } catch(e) {}
+      if ('serviceWorker' in navigator && /^(https?:)$/.test(location.protocol)) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker
+            .register('./sw.js', { scope: './' })
+            .catch((err) => console.warn('[SW] registration failed:', err));
+        });
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

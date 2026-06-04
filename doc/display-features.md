@@ -16,12 +16,12 @@
 - 点击「手动输入」→ 隐藏按钮组，仅显示表单；顶部有「← 返回」按钮可返回
 
 ### 扫码连接
-- 使用 **qr-scanner** 纯 JS 库（替代原 BarcodeDetector API），跨平台可用
+- 使用 `utils/qr-scanner.ts` 的统一扫码管线：**页面内 `getUserMedia + jsQR` 预览优先**，失败后自动降级到 HBuilderX `plus.barcode`，再降级到 `plus.camera` 拍照识别，最后提示手动输入
 - 扫码成功后弹出确认弹窗：显示 Core 地址 + 配对码 + **双音"嘀-嗒"提示音 + 振动**
 - **多条 Core 地址换行显示**：Plugin 生成的 QR 中 `core` 参数为多个 LAN IP 时（逗号分隔），确认弹窗逐条换行展示
 - 确认后进入配对流程：**并发探测** 所有候选地址（3s 超时），首个 `GET /api/pairing-code` 200 的地址胜出，全部失败时提示"无法连接到 Core，请检查电脑与手机是否在同一网络"
-- 取消重新扫码；`qr-scanner` 启动失败时回退 HBuilderX 原生 `plus.barcode`，再失败则提示"摄像头不可用，请使用手动输入（模拟器需 HTTPS）"并展开表单
-- **APK Worker fallback**（`PairingPage.tsx` `tryQrScanner`）：`qr-scanner` 的 Worker 在 HBuilderX 5+ APK 的 `file://` 协议下被 opaque origin 拦截，创建失败会触发 `onDecodeError`。回调内检测 `(window as any).plus?.barcode`，存在则销毁当前 scanner、提示"正在切换到系统扫码"300ms 后调 `startNativeBarcodeScan()`，浏览器环境无 `plus.barcode` 时静默吞错。详见 [known-issues.md#issue-1](./known-issues.md)。
+- 扫码启动时记录协议、`isSecureContext`、`getUserMedia`、`plus.barcode`、`plus.camera`、UA 等能力信息到调试控制台
+- `PairingPage` 在扫描期间始终挂载 `<video>`，避免 HBuilderX WebView 冷启动时 `videoRef.current` 为空；非 webcam 策略下隐藏 video，只显示对应提示文案
 
 ### 手动输入
 - 顶部提示卡片：「💡 在 Obsidian → Sideloom 面板，点击「扫码连接」查看 Core 地址与配对码」
@@ -31,8 +31,9 @@
   - 下拉候选：历史成功 IP + 扫描结果（标注 `· 历史` / `· 新发现`），底部固定"手动输入..."项可清空 host/port
   - 点击外部区域通过 `mousedown` + ref 比对自动关闭
   - **IP / 端口分两输入框**（`.pair-ip-input` + `.pair-port-input`），中间固定 `:` 分隔符；默认端口 30001，port 与默认相同时 join 简化展示
-  - 扫描逻辑：历史 → 本机网段（APK）→ 常见网段（192.168.x / 10.x），并发 40 请求 / 400ms 超时
-  - APK 环境使用 `plus.networkinfo.getCurrentIp()` 精确定位本网段
+  - 扫描逻辑：仅扫描当前手机 IP 所在的 `/24` 网段。例如手机 IP 为 `192.168.10.123` 时，只探测 `192.168.10.1-254`
+  - 历史地址只在同一网段内优先检查，不再扫描常见私有网段（避免慢扫描和误扫）
+  - APK 环境使用 `plus.networkinfo.getCurrentIp()` 获取本机 IP；获取失败时提示手动输入 Core 地址
 - **设备名称**：自动识别（见下方设备名说明），用户可修改
 - 错误信息友好化：`Failed to fetch` / `NetworkError` → "无法连接到 Core，请检查地址是否正确、Core 是否已启动"
 - 历史成功 Core 地址写入 `localStorage.knownCores`（最近 5 个，去重）
@@ -81,10 +82,11 @@ APK 环境不附加浏览器名（已是真实设备型号）。不再沿用 loc
 
 ### 待办
 - 接收 `kanban:update` 消息
+- 空清单推送会清空 Display 端旧任务，避免显示过期数据
 - 多清单 Tab 切换（工作/生活/学习）
 - 已完成/总数徽标
-- 排序：默认 / 优先级 / 截止日期
-- 点击勾选 → `kanban:task-update` 推回 Obsidian
+- 排序：默认 / 优先级 / 截止日期；排序模式使用 React state + localStorage 持久化，点击立即生效
+- 点击勾选 → `kanban:task-update` 推回 Obsidian，payload 带 `taskId` + `label`，Plugin 优先按 `taskId` 匹配，找不到再按 `label` 兼容旧消息
 
 ## Dock 栏按钮
 
@@ -93,8 +95,8 @@ APK 环境不附加浏览器名（已是真实设备型号）。不再沿用 loc
 | # | 图标 | 名称 | 函数 | 行为 | 状态 |
 |---|------|------|------|------|------|
 | 1 | 🔄 双向箭头 | 重新连接 | `reconnect()` | 弹 Toast 后 `window.location.reload()` 整页刷新 | — |
-| 2 | 📱 手机 | 重新配对 | `goPair()` | 跳转 `/`（不清 token，可能保留旧会话）| — |
-| 3 | ☀️ 太阳 | 常亮模式 | `toggleWake()` | `navigator.wakeLock.request("screen")` 防锁屏 | accent 色填充 |
+| 2 | 📱 手机 | 重新配对 | `goPair()` | 跳转 `/`，`useWebSocket` 卸载时关闭旧 WS 连接 | — |
+| 3 | ☀️ 太阳 | 常亮模式 | `toggleWake()` | `navigator.wakeLock.request("screen")` 防锁屏；保存并释放 `WakeLockSentinel` | accent 色填充 |
 | 4 | 🛡️ 盾牌 | 烧屏防护 | `toggleBurn()` | 每 60s 随机微移容器 ±2px（OLED 屏保护）| accent 色描边 |
 | 5 | ⚙️ 齿轮 | 设置 | `setShowSettings()` | 浮动菜单（主题 + 布局）| 菜单展开时高亮 |
 | 6 | ⬇️ 下载 | 安装应用 | `doInstall()` | PWA `beforeinstallprompt` 触发；APK 内不出现 | 仅触发后显示 |
@@ -144,7 +146,7 @@ APK 环境不附加浏览器名（已是真实设备型号）。不再沿用 loc
 
 ## 数据存储
 
-- WebSocket 单例：`hooks/useWebSocket.ts` 模块级变量
+- WebSocket 单例：`hooks/useWebSocket.ts` 模块级变量；Dashboard 卸载/返回配对页时会调用 `wsClose()` 停止旧连接与重连计时器
 - 客户端持久化：`localStorage["sideloom"]`
 - 历史 Core 地址：`knownCores` 数组，最多 5 个
 - 设备名 / 主题 / 布局 / 番茄钟时长均存 localStorage
@@ -158,9 +160,10 @@ APK 环境不附加浏览器名（已是真实设备型号）。不再沿用 loc
 | 卡片描边渲染异常 | `border: 1px solid color-mix(in srgb, var(--border) 55%, transparent)` | `border: 1px solid var(--border)`（`color-mix()` 旧版不支持） |
 | 页面纵向溢出 | `html, body, #root { overflow: hidden }` | 仅保留 `width: 100%; height: 100%`，避免番茄钟设置 Modal 等内部滚动被裁 |
 | 缺 `Notification` 全局 | `new Notification(...)` 抛 `ReferenceError` | `notifyPomo()` 辅助函数 + `typeof Notification !== "undefined"` 守卫 |
-| 摄像头启动失败 | 弹原生选择器 | 错误信息"摄像头不可用，请使用手动输入（模拟器需 HTTPS）" |
-| qr-scanner Worker 在 `file://` 下被拦截（APK） | 摄像头能开但扫码无反应 | `onDecodeError` 回调检测 `plus.barcode` → fallback 原生扫码。详见 `known-issues.md#issue-1` |
+| 摄像头启动失败 | 黑屏或卡住 | `getUserMedia + jsQR` 失败后自动 fallback `plus.barcode` / `plus.camera` / 手动输入 |
 | `AbortSignal.any()` 低版本 Android WebView 不支持 | — | `utils/network-scan.ts` 自带 polyfill |
+| 冷启动扫码 `videoRef.current` 首次为 null | 扫码组件未就绪 | 扫描期间始终挂载 video，启动逻辑延迟到下一 tick 后取 ref |
+| vite-plugin-pwa `registerSW.js` 在 `file://` 触发 unhandledrejection | 自动注入 | `injectRegister: false` + `index.html` 手写协议判断 + `.catch()`。详见 `known-issues.md` 当前状态表 |
 
 ## 调试控制台（内置）
 
@@ -198,7 +201,7 @@ APK 环境不附加浏览器名（已是真实设备型号）。不再沿用 loc
 
 - 主队列：200 条 FIFO 环形缓冲
 - 错误队列：50 条额外缓冲，独立淘汰
-- **不持久化**到 localStorage / plus.io；刷新即清空（YAGNI）
+- `localStorage["__sideloom_debug__"]` 持久化最近 100 条精简日志，刷新/闪退后仍可查看启动阶段与错误上下文
 
 ### 体积
 

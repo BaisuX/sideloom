@@ -10,9 +10,11 @@ export function initDebug() {
   patchConsole();
   patchErrors();
   patchFetch();
-  getDebugStore().recordConsole("log", [
-    "[debug] initialized at " + new Date().toISOString(),
-  ]);
+  getDebugStore().bootCheckpoint("debug_init");
+}
+
+export function bootCheckpoint(stage: string) {
+  getDebugStore().bootCheckpoint(stage);
 }
 
 if (typeof window !== "undefined") {

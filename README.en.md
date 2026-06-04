@@ -1,36 +1,49 @@
 # Sideloom
 
-#### Description
-多端协同看板系统设计方案
+Sideloom turns an idle phone or tablet into a second screen for Obsidian. It displays task lists, pushed notes, clocks, and a Pomodoro timer, with bidirectional task updates.
 
-#### Software Architecture
-Software architecture description
+```text
+Obsidian Plugin (.md read/write) -> WebSocket -> Core relay -> WebSocket -> Display
+```
 
-#### Installation
+## Packages
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+| Package | Entry | Port | Module system |
+|---------|-------|------|---------------|
+| `core/` | `src/index.ts` -> `dist/index.js` | 30001 | CommonJS |
+| `plugin/` | `src/main.ts` -> `main.js` | - | CommonJS for Obsidian |
+| `display/` | `src/main.tsx` -> `dist/` | 30002 dev | ESNext |
 
-#### Instructions
+Each package is installed and built independently. There is no monorepo tool.
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+## Quick Start
 
-#### Contribution
+```bash
+# Core
+cd core
+npm install
+npm run dev
 
-1.  Fork the repository
-2.  Create Feat_xxx branch
-3.  Commit your code
-4.  Create Pull Request
+# Plugin
+cd plugin
+npm install
+npm run build
 
+# Display
+cd display
+npm install
+npm run dev
+```
 
-#### Gitee Feature
+For APK packaging, build `display/` and copy `display/dist/` into a HBuilderX 5+ App project.
 
-1.  You can use Readme\_XXX.md to support different languages, such as Readme\_en.md, Readme\_zh.md
-2.  Gitee blog [blog.gitee.com](https://blog.gitee.com)
-3.  Explore open source project [https://gitee.com/explore](https://gitee.com/explore)
-4.  The most valuable open source project [GVP](https://gitee.com/gvp)
-5.  The manual of Gitee [https://gitee.com/help](https://gitee.com/help)
-6.  The most popular members  [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+## Display Notes
+
+- QR pairing uses in-page `getUserMedia + jsQR` first.
+- HBuilderX fallback order is `plus.barcode`, then `plus.camera`, then manual input.
+- LAN scanning only probes the current phone subnet. For example, `192.168.10.123` scans `192.168.10.*`.
+- A built-in debug panel is available by long-pressing the pairing logo or dashboard status dot for 3 seconds.
+
+## Documentation
+
+Main documentation lives in [`doc/`](./doc/README.md). Display troubleshooting notes live in [`docs/display-stability-issues.md`](./docs/display-stability-issues.md) and [`docs/qr-scanner-issue-analysis.md`](./docs/qr-scanner-issue-analysis.md).

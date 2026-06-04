@@ -96,8 +96,12 @@ export function DashboardPage() {
   const [layoutMode, setLayoutMode] = useState<LayoutMode>(() => {
     return (getStore().layoutMode as LayoutMode) || "auto";
   });
+  const [sortMode, setSortMode] = useState<string>(() => {
+    return (getStore().todoSortMode as string) || "default";
+  });
 
   const [effectiveLayout, setEffectiveLayout] = useState<EffectiveLayout>("portrait");
+  const wakeLockRef = useRef<any>(null);
 
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true, skipSnaps: false });
 
@@ -208,18 +212,11 @@ export function DashboardPage() {
       if (msg.type === "kanban:update" || msg.type === "kanban:sync") {
         const { content, name } = msg.payload as { name?: string; content?: string };
         const parsed = parseTasks(content || "");
-
-if (parsed.length > 0) {
-          setTasksMap((prev) => {
-            const next = new Map(prev);
-            next.set(name || "主清单", parsed);
-            return next;
-          });
-        } else if (content) {
-          setNoteBlocks(parseMarkdown(content));
-        } else {
-          setNoteBlocks([]);
-        }
+        setTasksMap((prev) => {
+          const next = new Map(prev);
+          next.set(name || "主清单", parsed);
+          return next;
+        });
         setLastSync(new Date().toLocaleTimeString("zh-CN", { hour12: false }));
         wsSend({ type: "kanban:ack", payload: {} });
       }
@@ -384,6 +381,17 @@ if (parsed.length > 0) {
     return () => clearInterval(id);
   }, [burnActive]);
 
+  useEffect(() => {
+    return () => {
+      try {
+        wakeLockRef.current?.release?.();
+      } catch {
+        /* ignore unload cleanup */
+      }
+      wakeLockRef.current = null;
+    };
+  }, []);
+
   // ---- Toast ----
   const showToast = useCallback((msg: string, error?: boolean) => {
     setToast({ msg, error });
@@ -393,12 +401,27 @@ if (parsed.length > 0) {
   // ---- Wake Lock ----
   const toggleWake = async () => {
     if (wakeActive) {
+      try {
+        await wakeLockRef.current?.release?.();
+      } catch (e) {
+        console.warn("[Display] 释放常亮锁失败", e);
+      }
+      wakeLockRef.current = null;
       setWakeActive(false);
       showToast("常亮已关闭");
       return;
     }
     try {
-      await (navigator as any).wakeLock?.request("screen");
+      const sentinel = await (navigator as any).wakeLock?.request("screen");
+      if (!sentinel) {
+        showToast("常亮不支持此设备", true);
+        return;
+      }
+      wakeLockRef.current = sentinel;
+      sentinel.addEventListener?.("release", () => {
+        wakeLockRef.current = null;
+        setWakeActive(false);
+      });
       setWakeActive(true);
       showToast("常亮已开启");
     } catch {
@@ -423,7 +446,6 @@ if (parsed.length > 0) {
 
   const activeTasks = tasksMap.get(activeList) || [];
   const doneCount = activeTasks.filter((t) => t.done).length;
-  const sortMode = (getStore().todoSortMode as string) || "default";
 
   function sortedTasks(list: TaskItem[]): TaskItem[] {
     if (sortMode === "default") return list;
@@ -447,7 +469,7 @@ if (parsed.length > 0) {
     const next = order[(order.indexOf(sortMode) + 1) % order.length];
     const store = getStore();
     setStore({ ...store, todoSortMode: next });
-    window.dispatchEvent(new Event("storage"));
+    setSortMode(next);
   }
 
   const statusDotRef = useRef<HTMLSpanElement>(null);
@@ -783,6 +805,7 @@ function TodosPanel(props: {
                   type: "kanban:task-update",
                   payload: {
                     listName: props.activeList,
+                    taskId: t.id,
                     label: t.label,
                     done: !t.done,
                     completedAt: new Date().toISOString().slice(0, 10),

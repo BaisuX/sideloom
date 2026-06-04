@@ -1,6 +1,16 @@
 # 扫码连接设计
 
-## 背景
+> 日期: 2026-05-30 | 状态: 已实现（2026-06-04 复核）
+
+## 实现情况
+
+| 子项 | 状态 |
+|------|------|
+| Plugin `displayUrl` 设置字段 | ✅ |
+| Plugin QR 码展示（QRModal） | ✅ |
+| `qrcode` 依赖 | ✅ |
+| Display URL 参数检测 `?pair=1&core=&code=` | ✅ |
+| Display CSP 配置 | ❌ 不需要（QR 用 `data:` URI，摄像头权限由 `getUserMedia` 控制） |
 
 当前配对流程要求 Display 端用户手动输入三个字段（配对码、Core 地址、设备名称），操作繁琐、易出错。改为扫码可消除手动输入。
 

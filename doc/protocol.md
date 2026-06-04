@@ -169,15 +169,34 @@ type SideloomEvent = {
 
 ## 3. WebSocket 协议
 
+> 本文前半部分保留长期统一协议设计；当前三包 MVP 使用下方“当前实现”中的简化消息。
+
 ### 3.1 连接
 
 | 项 | 说明 |
 |----|------|
-| URL | `ws://<host>:<port>/ws` |
-| 鉴权 | 连接后首帧或 Query `?token=<bearer>` |
-| 角色 | Display App 使用 device token；管理端/插件可使用 service token（实现定义） |
+| URL | `ws://<host>:<port>/ws?token=<clientToken>` |
+| 鉴权 | Query 参数 `token`，Core 通过 `~/.sideloom/clients.json` 中的已配对 client token 校验 |
+| 角色 | `producer`（Obsidian Plugin） / `display`（手机端） |
 
-### 3.2 消息帧格式
+### 3.2 当前实现消息
+
+| type | 方向 | payload |
+|------|------|---------|
+| `kanban:sync` | Plugin → Core | `{ name, content, targetDisplayId? }` |
+| `kanban:update` | Core → Display | `{ name, content }` |
+| `kanban:task-update` | Display → Core → Plugin | `{ listName, taskId?, label, done, completedAt? }` |
+| `kanban:ack` | Display → Core | `{}` |
+| `sync:status` | Core → Plugin | `{ status, displayId?, displayName?, reason? }` |
+| `note:sync` | Plugin → Core | `{ title, content }` |
+| `note:update` | Core → Display | `{ title, content }` |
+| `theme:update` | Plugin → Core → Display | `{ mode, colors }` |
+| `device:online` | Core → Plugin | `{ clientId, name, role }` |
+| `device:offline` | Core → Plugin | `{ clientId, name, role }` |
+
+`kanban:task-update.taskId` 是 Display 解析任务时生成的稳定行号 ID（如 `t0`、`t1`），与 Plugin 端 `parseTaskLine(line, index)` 生成规则对齐。Plugin 优先按 `taskId` 匹配，找不到时按 `label` 兜底，以兼容旧客户端。
+
+### 3.3 长期设计消息帧格式
 
 ```json
 {
@@ -192,7 +211,7 @@ type SideloomEvent = {
 - `event`：传输层事件名（MVP 保留冒号风格，见 [event-model.md](./event-model.md) 映射表）。
 - Core 收到/发出时须同步写入领域事件 Envelope。
 
-### 3.3 MVP 传输事件
+### 3.4 长期设计 MVP 传输事件
 
 | event | 方向 | payload 要点 |
 |-------|------|----------------|
@@ -202,7 +221,7 @@ type SideloomEvent = {
 | `device:offline` | Core → Adapter | `deviceId`, `lastSeen` |
 | `snapshot:restore` | Core → Display | `kanbanId`, `content`, `sequence` |
 
-### 3.4 心跳与重连
+### 3.5 心跳与重连
 
 | 行为 | 说明 |
 |------|------|

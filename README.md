@@ -20,6 +20,7 @@ Obsidian 插件(读/写 .md) ──WebSocket──> Core(纯中转) ──WebSoc
 | 主题同步 | 自动跟随 Obsidian 深色/浅色主题，CSS 变量同步 |
 | 扫码连接 | 插件生成配对 QR 码，手机相机扫码或 Display 内摄像头扫码即连 |
 | PWA 支持 | 可安装到手机桌面，离线缓存 |
+| APK 稳定性 | HBuilderX 环境内置调试控制台、ErrorBoundary、扫码 fallback、当前网段 Core 扫描 |
 
 ---
 
@@ -97,6 +98,12 @@ npm run dev          # 端口 30002
 ```
 
 也可以用 `npm run build` 构建后部署到本地或局域网 Web 服务器。
+
+Display 配对页支持：
+
+- 扫码连接：页面内摄像头预览优先，失败后 fallback 到 HBuilderX 原生扫码/拍照/手动输入
+- 局域网扫描：只扫描当前手机 IP 所在网段，例如 `192.168.10.123` 只扫 `192.168.10.*`
+- 内置调试控制台：长按配对页 logo 或仪表盘状态圆点 3 秒打开，可导出 Console/网络/WS/错误日志
 
 **扫码连接：** 在 Obsidian 侧边栏打开 Sideloom 面板 → 快捷入口点击「扫码连接」→ 弹出 QR 码 → 手机相机扫码或在 Display 页面点击「扫码连接」扫描。
 

@@ -585,8 +585,10 @@ this.updateTime();
 
   // ---- Task Management ----
 
-  async applyTaskUpdate(payload: { listName: string; label: string; done: boolean; completedAt?: string }) {
-    const task = this.tasks.find((t) => t.label === payload.label);
+  async applyTaskUpdate(payload: { listName: string; taskId?: string; label: string; done: boolean; completedAt?: string }) {
+    const task = payload.taskId
+      ? this.tasks.find((t) => t.id === payload.taskId) || this.tasks.find((t) => t.label === payload.label)
+      : this.tasks.find((t) => t.label === payload.label);
     if (!task) return;
     if (task.done === payload.done) return;
     task.done = payload.done;

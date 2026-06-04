@@ -11,11 +11,11 @@ export interface TaskItem {
 }
 
 export function parseTasks(md: string): TaskItem[] {
-  return (md || "").split("\n").reduce<TaskItem[]>((acc, line) => {
+  return (md || "").split("\n").reduce<TaskItem[]>((acc, line, index) => {
     const m = line.match(TASK_RE);
     if (!m) return acc;
     acc.push({
-      id: `s${Math.random().toString(36).slice(2, 8)}`,
+      id: `t${index}`,
       done: m[1] === "x",
       label: m[2].trim(),
       priority: (m[4] as TaskItem["priority"]) || "medium",

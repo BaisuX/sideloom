@@ -8,7 +8,11 @@ export function getStore(): Record<string, unknown> {
 }
 
 export function setStore(obj: Record<string, unknown>) {
-  localStorage.setItem("sideloom", JSON.stringify(obj));
+  try {
+    localStorage.setItem("sideloom", JSON.stringify(obj));
+  } catch (e) {
+    console.warn("[Display] Store: localStorage 写入失败", e);
+  }
 }
 
 export function clearStore() {

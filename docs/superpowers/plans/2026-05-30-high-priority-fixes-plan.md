@@ -1,6 +1,21 @@
 # Sideloom 高优先级问题改造实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **状态：已完成（2026-06-04 复核）**
+
+| Task | 内容 | 状态 |
+|------|------|------|
+| 1 | Core 静默异常日志 | ✅ 完成 |
+| 2 | Plugin 静默异常日志 | ✅ 完成 |
+| 3 | Display 静默异常日志 | ✅ 完成 |
+| 4 | Display 自动重连 + 过期数据标记 | ✅ 完成 |
+| 5 | Display 响应式布局 | ⚠️ 完成（实现方式不同：用 embla carousel 替代 mobile-tab-bar） |
+| 6 | 删除确认弹窗 | ✅ 完成 |
+| 7 | 插件键盘导航 | ✅ 完成 |
+| 8 | 配对码防暴力破解 | ✅ 完成 |
+
+> **备注**：Task 5 实际使用了 embla carousel（swipeable slides + dot indicators）而非计划中的 mobile-tab-bar / panel-hidden 方案。`.mobile-tab-bar` CSS 为死代码。
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** 修复 6 项高优先级问题：静默异常日志、Display 自动重连、响应式布局、删除确认弹窗、键盘导航、配对码防暴力破解。
 
@@ -18,7 +33,7 @@
 - Modify: `core/src/store.ts:25-26`
 - Modify: `core/src/config.ts:28-29`
 
-- [ ] **Step 1: 修改 ws-hub.ts — JSON 解析和 WS error 日志**
+- [x] **Step 1: 修改 ws-hub.ts — JSON 解析和 WS error 日志**
 
 将 `core/src/ws-hub.ts` 第 54-55 行改为：
 
@@ -37,7 +52,7 @@
     });
 ```
 
-- [ ] **Step 2: 修改 index.ts — POST body parse 日志**
+- [x] **Step 2: 修改 index.ts — POST body parse 日志**
 
 在 `core/src/index.ts` 第 82 行后插入一行日志：
 
@@ -47,7 +62,7 @@
       json(res, 400, { error: "Invalid JSON" });
 ```
 
-- [ ] **Step 3: 修改 store.ts — 损坏文件日志**
+- [x] **Step 3: 修改 store.ts — 损坏文件日志**
 
 将 `core/src/store.ts` 第 25-26 行改为：
 
@@ -57,7 +72,7 @@
       // corrupted, return fresh
 ```
 
-- [ ] **Step 4: 修改 config.ts — 损坏配置日志**
+- [x] **Step 4: 修改 config.ts — 损坏配置日志**
 
 将 `core/src/config.ts` 第 28-29 行改为：
 
@@ -67,14 +82,14 @@
       // corrupted config, use defaults
 ```
 
-- [ ] **Step 5: 验证 Core 编译**
+- [x] **Step 5: 验证 Core 编译**
 
 ```bash
 cd core && npx tsc --noEmit
 ```
 Expected: 无类型错误。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 git add core/src/ws-hub.ts core/src/index.ts core/src/store.ts core/src/config.ts
@@ -89,7 +104,7 @@ git commit -m "fix(core): add error logging to all empty catch blocks"
 - Modify: `plugin/src/main.ts:122,130,146`
 - Modify: `plugin/src/view.ts:183,239,587`
 
-- [ ] **Step 1: 修改 main.ts — 连接/注册错误日志**
+- [x] **Step 1: 修改 main.ts — 连接/注册错误日志**
 
 将 `plugin/src/main.ts` 第 122 行改为：
 
@@ -114,7 +129,7 @@ git commit -m "fix(core): add error logging to all empty catch blocks"
         console.error("[Sideloom] Plugin: 消息 JSON 解析失败", e);
 ```
 
-- [ ] **Step 2: 修改 view.ts — 文件读写错误日志**
+- [x] **Step 2: 修改 view.ts — 文件读写错误日志**
 
 将 `plugin/src/view.ts` 第 183 行改为：
 
@@ -137,14 +152,14 @@ git commit -m "fix(core): add error logging to all empty catch blocks"
         console.error("[Sideloom] View: 读取模板文件失败", e);
 ```
 
-- [ ] **Step 3: 验证 Plugin 编译**
+- [x] **Step 3: 验证 Plugin 编译**
 
 ```bash
 cd plugin && npx tsc --noEmit
 ```
 Expected: 无类型错误。
 
-- [ ] **Step 4: 提交**
+- [x] **Step 4: 提交**
 
 ```bash
 git add plugin/src/main.ts plugin/src/view.ts
@@ -160,7 +175,7 @@ git commit -m "fix(plugin): add error logging to all empty catch blocks"
 - Modify: `display/src/pages/PairingPage.tsx:32`
 - Modify: `display/src/utils/store.ts:4-5`
 
-- [ ] **Step 1: 修改 useWebSocket.ts — WS 连接和消息解析日志**
+- [x] **Step 1: 修改 useWebSocket.ts — WS 连接和消息解析日志**
 
 将 `display/src/hooks/useWebSocket.ts` 第 20 行改为：
 
@@ -176,7 +191,7 @@ git commit -m "fix(plugin): add error logging to all empty catch blocks"
     try { notify({ type: "message", data: JSON.parse(e.data) }); } catch (e) { console.error("[Display] WS: 消息 JSON 解析失败", e); }
 ```
 
-- [ ] **Step 2: 修改 PairingPage.tsx — 自动检测日志**
+- [x] **Step 2: 修改 PairingPage.tsx — 自动检测日志**
 
 将 `display/src/pages/PairingPage.tsx` 第 32 行改为：
 
@@ -184,7 +199,7 @@ git commit -m "fix(plugin): add error logging to all empty catch blocks"
       } catch (e) { console.error("[Display] Pairing: 自动检测 Core 失败", e); }
 ```
 
-- [ ] **Step 3: 修改 store.ts — localStorage 读取日志**
+- [x] **Step 3: 修改 store.ts — localStorage 读取日志**
 
 将 `display/src/utils/store.ts` 第 4-5 行改为：
 
@@ -194,14 +209,14 @@ git commit -m "fix(plugin): add error logging to all empty catch blocks"
     return {};
 ```
 
-- [ ] **Step 4: 验证 Display 编译**
+- [x] **Step 4: 验证 Display 编译**
 
 ```bash
 cd display && npx tsc --noEmit
 ```
 Expected: 无类型错误。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add display/src/hooks/useWebSocket.ts display/src/pages/PairingPage.tsx display/src/utils/store.ts
@@ -217,7 +232,7 @@ git commit -m "fix(display): add error logging to all empty catch blocks"
 - Modify: `display/src/pages/DashboardPage.tsx`
 - Modify: `display/src/pages/DashboardPage.css`
 
-- [ ] **Step 1: 重写 useWebSocket.ts**
+- [x] **Step 1: 重写 useWebSocket.ts**
 
 用以下完整代码替换 `display/src/hooks/useWebSocket.ts`：
 
@@ -398,7 +413,7 @@ export function useWebSocket(url: string | null) {
 }
 ```
 
-- [ ] **Step 2: 更新 DashboardPage.tsx 使用新 hook 返回值**
+- [x] **Step 2: 更新 DashboardPage.tsx 使用新 hook 返回值**
 
 修改 `display/src/pages/DashboardPage.tsx` 第 19 行：
 
@@ -430,7 +445,7 @@ export function useWebSocket(url: string | null) {
       )}
 ```
 
-- [ ] **Step 3: 添加 CSS 样式**
+- [x] **Step 3: 添加 CSS 样式**
 
 在 `display/src/pages/DashboardPage.css` 末尾添加：
 
@@ -460,14 +475,14 @@ export function useWebSocket(url: string | null) {
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 ```
 
-- [ ] **Step 4: 验证编译**
+- [x] **Step 4: 验证编译**
 
 ```bash
 cd display && npx tsc --noEmit
 ```
 Expected: 无类型错误。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add display/src/hooks/useWebSocket.ts display/src/pages/DashboardPage.tsx display/src/pages/DashboardPage.css
@@ -482,7 +497,7 @@ git commit -m "feat(display): add exponential backoff reconnection and stale dat
 - Modify: `display/src/pages/DashboardPage.tsx`
 - Modify: `display/src/pages/DashboardPage.css`
 
-- [ ] **Step 1: 添加布局模式状态和设置选项**
+- [x] **Step 1: 添加布局模式状态和设置选项**
 
 在 `display/src/pages/DashboardPage.tsx` 中，在现有 `themeMode` 状态之后添加：
 
@@ -502,7 +517,7 @@ git commit -m "feat(display): add exponential backoff reconnection and stale dat
   }
 ```
 
-- [ ] **Step 2: 添加移动端 Tab 面板状态**
+- [x] **Step 2: 添加移动端 Tab 面板状态**
 
 在现有 `activeTab` 状态后添加：
 
@@ -510,7 +525,7 @@ git commit -m "feat(display): add exponential backoff reconnection and stale dat
   const [mobilePanel, setMobilePanel] = useState<"clock" | "notes" | "todos">("clock");
 ```
 
-- [ ] **Step 3: 重构 JSX — main-grid 区域**
+- [x] **Step 3: 重构 JSX — main-grid 区域**
 
 将 `<div className="main-grid">` 及其全部内容替换为以下完整结构：
 
@@ -615,7 +630,7 @@ git commit -m "feat(display): add exponential backoff reconnection and stale dat
       </div>
 ```
 
-- [ ] **Step 4: 在设置菜单中添加布局模式选项**
+- [x] **Step 4: 在设置菜单中添加布局模式选项**
 
 在 `showSettings` 的 JSX 中，在主题 radio 组之后（`</label>` 末尾之后）添加：
 
@@ -631,7 +646,7 @@ git commit -m "feat(display): add exponential backoff reconnection and stale dat
           </label>
 ```
 
-- [ ] **Step 5: 添加响应式 CSS**
+- [x] **Step 5: 添加响应式 CSS**
 
 替换 `display/src/pages/DashboardPage.css` 文件末尾的现有响应式部分，添加：
 
@@ -680,14 +695,14 @@ git commit -m "feat(display): add exponential backoff reconnection and stale dat
 }
 ```
 
-- [ ] **Step 6: 验证编译**
+- [x] **Step 6: 验证编译**
 
 ```bash
 cd display && npx tsc --noEmit
 ```
 Expected: 无类型错误。
 
-- [ ] **Step 7: 提交**
+- [x] **Step 7: 提交**
 
 ```bash
 git add display/src/pages/DashboardPage.tsx display/src/pages/DashboardPage.css
@@ -702,7 +717,7 @@ git commit -m "feat(display): add responsive layout with tab and stack modes"
 - Modify: `plugin/src/view.ts`
 - Modify: `plugin/styles.css`
 
-- [ ] **Step 1: 添加 ConfirmDeleteModal 类**
+- [x] **Step 1: 添加 ConfirmDeleteModal 类**
 
 在 `plugin/src/view.ts` 文件末尾（`NewListModal` 类之后）添加：
 
@@ -740,7 +755,7 @@ class ConfirmDeleteModal extends Modal {
 }
 ```
 
-- [ ] **Step 2: 修改删除调用点**
+- [x] **Step 2: 修改删除调用点**
 
 在 `attachTaskListeners()` 方法中（`plugin/src/view.ts`），将删除按钮的 click 处理从直接调用 `this.deleteTask(id)` 改为弹窗确认：
 
@@ -754,7 +769,7 @@ class ConfirmDeleteModal extends Modal {
     });
 ```
 
-- [ ] **Step 3: 添加弹窗样式**
+- [x] **Step 3: 添加弹窗样式**
 
 在 `plugin/styles.css` 末尾添加：
 
@@ -805,14 +820,14 @@ class ConfirmDeleteModal extends Modal {
 }
 ```
 
-- [ ] **Step 4: 验证编译**
+- [x] **Step 4: 验证编译**
 
 ```bash
 cd plugin && npx tsc --noEmit
 ```
 Expected: 无类型错误。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add plugin/src/view.ts plugin/styles.css
@@ -827,7 +842,7 @@ git commit -m "feat(plugin): add delete confirmation modal"
 - Modify: `plugin/src/view.ts`
 - Modify: `plugin/styles.css`
 
-- [ ] **Step 1: 添加 ARIA 属性和 tabindex 到任务列表项**
+- [x] **Step 1: 添加 ARIA 属性和 tabindex 到任务列表项**
 
 修改 `plugin/src/view.ts` 中 `renderTaskItems()` 方法（约第 418-438 行），在每个 `<li>` 上添加 `tabindex="0"`、`role="listitem"` 和 `aria-label`：
 
@@ -855,7 +870,7 @@ git commit -m "feat(plugin): add delete confirmation modal"
   }
 ```
 
-- [ ] **Step 2: 添加 ARIA 属性到筛选按钮组**
+- [x] **Step 2: 添加 ARIA 属性到筛选按钮组**
 
 修改 `buildHTML()` 中筛选栏 HTML（约第 385-393 行），在容器和按钮上添加 ARIA 属性：
 
@@ -886,7 +901,7 @@ git commit -m "feat(plugin): add delete confirmation modal"
   }
 ```
 
-- [ ] **Step 3: 添加键盘事件处理**
+- [x] **Step 3: 添加键盘事件处理**
 
 修改 `attachTaskListeners()` 方法（约第 710-737 行），添加 keydown 事件处理：
 
@@ -955,7 +970,7 @@ git commit -m "feat(plugin): add delete confirmation modal"
   }
 ```
 
-- [ ] **Step 4: 添加 focus-visible 样式**
+- [x] **Step 4: 添加 focus-visible 样式**
 
 在 `plugin/styles.css` 末尾添加：
 
@@ -976,14 +991,14 @@ git commit -m "feat(plugin): add delete confirmation modal"
 }
 ```
 
-- [ ] **Step 5: 验证编译**
+- [x] **Step 5: 验证编译**
 
 ```bash
 cd plugin && npx tsc --noEmit
 ```
 Expected: 无类型错误。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 git add plugin/src/view.ts plugin/styles.css
@@ -999,7 +1014,7 @@ git commit -m "feat(plugin): add keyboard navigation and ARIA attributes"
 - Modify: `core/src/pairing.ts`
 - Modify: `core/src/index.ts`
 
-- [ ] **Step 1: 添加类型定义**
+- [x] **Step 1: 添加类型定义**
 
 在 `core/src/types.ts` 末尾添加：
 
@@ -1010,7 +1025,7 @@ export interface RateLimitEntry {
 }
 ```
 
-- [ ] **Step 2: 添加配对码刷新功能**
+- [x] **Step 2: 添加配对码刷新功能**
 
 替换 `core/src/pairing.ts` 全部内容为：
 
@@ -1037,7 +1052,7 @@ export function validatePairingToken(input: string, expected: string): boolean {
 }
 ```
 
-- [ ] **Step 3: 添加频率限制 + 路由 + 自动刷新**
+- [x] **Step 3: 添加频率限制 + 路由 + 自动刷新**
 
 修改 `core/src/index.ts`：
 
@@ -1128,14 +1143,14 @@ setInterval(() => {
 }, 30 * 60 * 1000);
 ```
 
-- [ ] **Step 4: 验证编译**
+- [x] **Step 4: 验证编译**
 
 ```bash
 cd core && npx tsc --noEmit
 ```
 Expected: 无类型错误。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add core/src/types.ts core/src/pairing.ts core/src/index.ts
@@ -1146,7 +1161,7 @@ git commit -m "feat(core): add rate limiting, pairing code auto-refresh and rege
 
 ### Task 9: 最终验证
 
-- [ ] **Step 1: 验证全部编译**
+- [x] **Step 1: 验证全部编译**
 
 ```bash
 cd core && npx tsc --noEmit
@@ -1155,14 +1170,14 @@ cd ../display && npx tsc --noEmit
 ```
 Expected: 所有三个模块无类型错误。
 
-- [ ] **Step 2: 验证 Display 构建**
+- [x] **Step 2: 验证 Display 构建**
 
 ```bash
 cd display && npx vite build
 ```
 Expected: 构建成功。
 
-- [ ] **Step 3: 提交**
+- [x] **Step 3: 提交**
 
 ```bash
 git add -A

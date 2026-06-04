@@ -14,7 +14,9 @@ function parseDevice(ua: string): string | null {
   if (/iPad/i.test(ua)) return "iPad";
 
   // Android: 形如 "Linux; Android 13; MI 10 Build/..."
-  const androidMatch = ua.match(/Android[^;]*;\s*[^;]*;\s*([^;)/]+?)(?:\s+Build|[);])/i);
+  // 部分设备 Build/ 前无分号分隔（如 "Android 15; 23013RK75C Build/AQ3A..."），
+  // 因此以 Build/ 为锚点直接捕获模型名，而非依赖分号。
+  const androidMatch = ua.match(/Android[^;]*;\s*(.+?)\s+Build\//i);
   if (androidMatch) {
     const model = androidMatch[1].trim();
     if (model && !WEBVIEW_PATTERNS.test(model)) return model;

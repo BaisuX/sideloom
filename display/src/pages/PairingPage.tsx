@@ -1,12 +1,12 @@
 import { useState, useEffect, FormEvent, useRef, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import QrScanner from "qr-scanner";
 import { getStore, setStore } from "../utils";
 import { getKnownCoreAddresses, rememberCoreAddress } from "../utils/store";
 import { scanLocalCores, type ScanResult } from "../utils/network-scan";
 import { getDeviceDefaultName, onDeviceNameReady } from "../utils/device-info";
 import { useLongPress } from "../hooks/useLongPress";
 import { openDebugPanel, recordDebug } from "../utils/debug";
+import { startScan, type ScanStrategy } from "../utils/qr-scanner";
 import "./PairingPage.css";
 
 function parseHostPort(input: string): { host: string; port: string } {
@@ -60,6 +60,7 @@ export function PairingPage() {
   const [pairing, setPairing] = useState(false);
   const [errMsg, setErrMsg] = useState("");
   const [scanning, setScanning] = useState(false);
+  const [scanStrategy, setScanStrategy] = useState<ScanStrategy | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [scanResult, setScanResult] = useState<{ core: string; code: string } | null>(null);
 
@@ -78,7 +79,9 @@ export function PairingPage() {
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
-  const scannerRef = useRef<QrScanner | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const qrScanRef = useRef<{ abort: () => void } | null>(null);
+  const scanStartTimerRef = useRef<number | null>(null);
   const logoRef = useRef<HTMLImageElement>(null);
   const openDebug = useCallback(() => openDebugPanel(), []);
   useLongPress(logoRef, 3000, openDebug);
@@ -291,97 +294,61 @@ export function PairingPage() {
 
   async function startCameraScan() {
     setErrMsg("");
-
-    try {
-      await tryQrScanner();
-      return;
-    } catch (e: any) {
-      const msg = e?.message || String(e);
-      console.warn("[Display] Pairing: qr-scanner 启动失败", msg);
-    }
-
-    const plus = (window as any).plus;
-    if (plus?.barcode) {
-      startNativeBarcodeScan();
-      return;
-    }
-
-    setErrMsg("摄像头不可用，请使用手动输入（模拟器需 HTTPS）");
-    setShowForm(true);
-  }
-
-  async function tryQrScanner() {
-    const hasCamera = await QrScanner.hasCamera();
-    if (!hasCamera) {
-      throw new Error("当前设备未检测到摄像头");
-    }
-
     setScanning(true);
-    await new Promise((r) => requestAnimationFrame(r));
+    setScanStrategy(null);
+    console.log("[Display] Pairing: 启动扫码");
+    recordDebug("log", "console", "启动扫码", {
+      protocol: window.location.protocol,
+      isSecureContext: window.isSecureContext,
+      hasGetUserMedia: typeof navigator.mediaDevices?.getUserMedia === "function",
+      hasPlus: !!(window as any).plus,
+      hasBarcode: !!(window as any).plus?.barcode,
+      hasCamera: !!(window as any).plus?.camera,
+      ua: navigator.userAgent,
+    });
 
-    const video = videoRef.current;
-    if (!video) {
-      setScanning(false);
-      throw new Error("视频元素未就绪");
+    if (scanStartTimerRef.current !== null) {
+      window.clearTimeout(scanStartTimerRef.current);
     }
 
-    let fellBack = false;
-    const scanner = new QrScanner(
-      video,
-      (result) => {
-        if (fellBack) return;
-        const params = extractPairingParams(result.data);
-        if (params) {
-          stopScan();
-          playScanSound();
-          setScanResult(params);
-        } else {
-          console.warn("[Display] Pairing: 二维码内容非有效配对 URL", result.data);
-        }
-      },
-      {
-        highlightScanRegion: true,
-        highlightCodeOutline: true,
-        preferredCamera: "environment",
-        maxScansPerSecond: 5,
-        onDecodeError: (err) => {
-          if (fellBack) return;
-          const msg = err instanceof Error ? err.message : String(err);
-          // "No QR code found" 是 qr-scanner 内部对未识别二维码的约定常量，
-          // 属于正常扫描 miss，不是引擎失败。qr-scanner 默认 _onDecodeError
-          // 也会过滤这个值（qr-scanner.min.js `_onDecodeError(a){a!==e.NO_QR_CODE_FOUND&&console.log(a)}`）。
-          if (msg === QrScanner.NO_QR_CODE_FOUND) return;
-          const plus = (window as any).plus;
-          if (!plus?.barcode) return;
-          fellBack = true;
-          console.warn(
-            "[Display] Pairing: qr-scanner 引擎失败，fallback plus.barcode",
-            msg
-          );
-          recordDebug("warn", "console", `qr-scanner 引擎失败: ${msg}，fallback plus.barcode`);
-          if (scannerRef.current) {
-            try {
-              scannerRef.current.stop();
-              scannerRef.current.destroy();
-            } catch {
-              /* noop */
-            }
-            scannerRef.current = null;
-          }
-          setScanning(false);
-          setErrMsg("扫码引擎不可用，正在切换到系统扫码…");
-          setTimeout(() => startNativeBarcodeScan(), 300);
-        },
+    scanStartTimerRef.current = window.setTimeout(() => {
+      scanStartTimerRef.current = null;
+      if (!videoRef.current || !canvasRef.current) {
+        setScanning(false);
+        setErrMsg("扫码组件初始化失败，请重试或手动输入");
+        setShowForm(true);
+        return;
       }
-    );
 
-    scannerRef.current = scanner;
-    try {
-      await scanner.start();
-    } catch (e: any) {
-      stopScan();
-      throw new Error(e?.message || "摄像头启动失败");
-    }
+      qrScanRef.current = startScan({
+        video: videoRef.current,
+        canvas: canvasRef.current,
+        onStrategyChange: (strategy) => {
+          setScanStrategy(strategy);
+          console.log("[Display] Pairing: 扫码策略 =", strategy);
+          recordDebug("log", "console", `扫码策略: ${strategy}`);
+        },
+        onResult: (data) => {
+          stopScan();
+          const params = extractPairingParams(data);
+          if (params) {
+            playScanSound();
+            setScanResult(params);
+          } else {
+            console.warn("[Display] Pairing: 二维码内容非有效配对 URL", data);
+            setErrMsg("二维码内容无效，请扫描 Sideloom 配对码");
+            setShowForm(true);
+          }
+        },
+        onError: (msg) => {
+          stopScan();
+          console.warn("[Display] Pairing: 扫码失败", msg);
+          recordDebug("warn", "console", `扫码失败: ${msg}`);
+          setErrMsg(msg);
+          setShowForm(true);
+        },
+      });
+    }, 0);
   }
 
   function extractPairingParams(raw: string): { core: string; code: string } | null {
@@ -404,51 +371,36 @@ export function PairingPage() {
   }
 
   function stopScan() {
-    if (scannerRef.current) {
-      scannerRef.current.stop();
-      scannerRef.current.destroy();
-      scannerRef.current = null;
+    if (scanStartTimerRef.current !== null) {
+      window.clearTimeout(scanStartTimerRef.current);
+      scanStartTimerRef.current = null;
+    }
+    if (qrScanRef.current) {
+      qrScanRef.current.abort();
+      qrScanRef.current = null;
+    }
+    if (videoRef.current?.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach((t) => t.stop());
+      videoRef.current.srcObject = null;
     }
     setScanning(false);
-  }
-
-  function startNativeBarcodeScan() {
-    const plus = (window as any).plus;
-    if (!plus?.barcode) return;
-
-    setScanning(true);
-
-    plus.barcode.scan(
-      (result: any) => {
-        console.log("[Display] Barcode: 扫码结果", result);
-        const text = typeof result === "string" ? result : result?.result || result?.text || "";
-        const params = text ? extractPairingParams(text) : null;
-        if (params) {
-          playScanSound();
-          setScanning(false);
-          setScanResult(params);
-        } else {
-          console.warn("[Display] Barcode: 非有效二维码 URL", text);
-        }
-      },
-      (err: any) => {
-        console.error("[Display] Barcode: 扫码失败", err);
-        setScanning(false);
-        setErrMsg("扫码失败，请使用手动输入");
-        setShowForm(true);
-      },
-      {
-        preferedCamera: "back",
-        filters: ["QR"],
-      }
-    );
+    setScanStrategy(null);
   }
 
   useEffect(() => {
     return () => {
-      if (scannerRef.current) {
-        scannerRef.current.destroy();
-        scannerRef.current = null;
+      if (scanStartTimerRef.current !== null) {
+        window.clearTimeout(scanStartTimerRef.current);
+        scanStartTimerRef.current = null;
+      }
+      if (qrScanRef.current) {
+        qrScanRef.current.abort();
+        qrScanRef.current = null;
+      }
+      if (videoRef.current?.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach((t) => t.stop());
       }
     };
   }, []);
@@ -525,8 +477,29 @@ export function PairingPage() {
 
       {scanning ? (
         <div className="scan-container">
-          <video ref={videoRef} className="scan-video" playsInline autoPlay muted />
-          <p className="scan-hint">将二维码放入框内自动识别</p>
+          <video
+            ref={videoRef}
+            className={`scan-video ${scanStrategy === "webcam" ? "" : "scan-video-hidden"}`}
+            playsInline
+            autoPlay
+            muted
+          />
+          {scanStrategy === "webcam" && (
+            <p className="scan-hint">将二维码放入框内自动识别</p>
+          )}
+          {scanStrategy === "native-barcode" && (
+            <p className="scan-hint">正在打开系统扫码界面，请在弹出的相机画面中扫描二维码</p>
+          )}
+          {scanStrategy === "camera-photo" && (
+            <p className="scan-hint">摄像头预览不可用，请拍摄二维码照片进行识别</p>
+          )}
+          {scanStrategy === "manual" && (
+            <p className="scan-hint">当前设备不支持扫码，请使用手动输入</p>
+          )}
+          {!scanStrategy && (
+            <p className="scan-hint">正在检测摄像头能力，请稍候…</p>
+          )}
+          <canvas ref={canvasRef} className="scan-canvas" />
           <button className="btn" onClick={stopScan}>取消扫码</button>
         </div>
       ) : (

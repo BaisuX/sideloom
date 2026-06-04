@@ -216,6 +216,7 @@ export function useWebSocket(url: string | null) {
         clearInterval(retryIntervalRef.current);
         retryIntervalRef.current = null;
       }
+      wsClose();
     };
   }, [url]);
 

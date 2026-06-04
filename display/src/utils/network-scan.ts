@@ -1,6 +1,5 @@
 // 局域网 Core 扫描工具
-// 综合策略：APK 平台用 plus.networkinfo 取本机 IP 直接扫本网段；
-// 浏览器扫描常见私有网段；并发 + 超时控制；失败兜底用户手动输入。
+// 只扫描当前手机 IP 所在的 /24 网段，例如 192.168.10.123 -> 192.168.10.*。
 
 function combinedAbortSignal(a: AbortSignal, b: AbortSignal): AbortSignal {
   if (typeof AbortSignal.any === "function") return AbortSignal.any([a, b]);
@@ -16,24 +15,12 @@ export interface ScanResult {
   host: string;       // "192.168.31.40"
   port: number;       // 30001
   address: string;    // "192.168.31.40:30001"
-  source: "history" | "current-subnet" | "common-subnet";
+  source: "history" | "current-subnet";
 }
 
 const DEFAULT_PORT = 30001;
 const FETCH_TIMEOUT_MS = 400;
 const CONCURRENT_LIMIT = 40;
-
-// 常见私有网段（按使用频率排序）
-const COMMON_SUBNETS = [
-  "192.168.1",
-  "192.168.0",
-  "192.168.31", // 小米路由器常用
-  "192.168.2",
-  "192.168.43", // Android 热点
-  "172.20.10",  // iOS 热点
-  "10.0.0",
-  "10.0.1",
-];
 
 function getPlus(): any {
   return typeof window !== "undefined" ? (window as any).plus : undefined;
@@ -130,42 +117,30 @@ export async function scanLocalCores(opts?: {
     });
   };
 
-  // 1) 历史成功的 IP 优先（即时）
-  opts?.onProgress?.("检查历史地址...");
-  if (opts?.history && opts.history.length > 0) {
-    const historyHosts = opts.history.map((a) => a.split(":")[0]);
+  const myIP = getLocalIP();
+  const mySubnet = myIP ? subnetOf(myIP) : null;
+  if (!mySubnet) {
+    opts?.onProgress?.("无法获取本机内网 IP，请手动输入 Core 地址");
+    return results;
+  }
+
+  opts?.onProgress?.(`当前手机 IP: ${myIP}，扫描 ${mySubnet}.0/24 ...`);
+
+  const historyHosts = (opts?.history || [])
+    .map((a) => a.split(":")[0])
+    .filter((host) => subnetOf(host) === mySubnet);
+  if (historyHosts.length > 0) {
     await scanHosts(historyHosts, port, (h) => add(h, "history"), externalSignal);
   }
 
-  // 2) APK 环境：扫本机当前网段
-  const myIP = getLocalIP();
-  const mySubnet = myIP ? subnetOf(myIP) : null;
-  if (mySubnet) {
-    opts?.onProgress?.(`扫描本机网段 ${mySubnet}.0/24 ...`);
-    const hosts: string[] = [];
-    for (let i = 1; i < 255; i++) hosts.push(`${mySubnet}.${i}`);
-    await scanHosts(
-      hosts.filter((h) => !seen.has(h)),
-      port,
-      (h) => add(h, "current-subnet"),
-      externalSignal
-    );
-  }
-
-  // 3) 浏览器/兜底：扫常见网段（已扫过的本网段会自动跳过）
-  opts?.onProgress?.("扫描常见网段...");
-  for (const subnet of COMMON_SUBNETS) {
-    if (externalSignal.aborted) break;
-    if (subnet === mySubnet) continue;
-    const hosts: string[] = [];
-    for (let i = 1; i < 255; i++) hosts.push(`${subnet}.${i}`);
-    await scanHosts(
-      hosts.filter((h) => !seen.has(h)),
-      port,
-      (h) => add(h, "common-subnet"),
-      externalSignal
-    );
-  }
+  const hosts: string[] = [];
+  for (let i = 1; i < 255; i++) hosts.push(`${mySubnet}.${i}`);
+  await scanHosts(
+    hosts.filter((h) => !seen.has(h)),
+    port,
+    (h) => add(h, "current-subnet"),
+    externalSignal
+  );
 
   opts?.onProgress?.(`扫描完成，找到 ${results.length} 个 Core`);
   return results;

@@ -333,7 +333,7 @@ export default class SideloomPlugin extends Plugin {
     return true;
   }
 
-  async handleTaskUpdate(payload: { listName: string; label: string; done: boolean; completedAt?: string }) {
+  async handleTaskUpdate(payload: { listName: string; taskId?: string; label: string; done: boolean; completedAt?: string }) {
     const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_SIDELOOM);
     for (const leaf of leaves) {
       const view = leaf.view as DashboardView;

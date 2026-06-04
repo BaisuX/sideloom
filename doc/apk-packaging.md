@@ -40,7 +40,6 @@ npm run build
 ├── manifest.webmanifest
 ├── pwa-192.png
 ├── pwa-512.png
-├── registerSW.js
 ├── sw.js
 └── workbox-xxx.js
 ```
@@ -80,7 +79,9 @@ npm run build
 
 ### PWA Service Worker
 
-5+ App 的 WebView 环境不支持 Service Worker（后端进程模型不同），`registerSW.js`、`sw.js`、`workbox-xxx.js` 在 APK 中不会生效。这些文件不会导致错误，但如需极致精简可手动删除。离线缓存由 5+ App 容器的 manifest 缓存策略处理。
+5+ App 的 WebView 环境不支持 `file://` 下注册 Service Worker。项目已在 `vite.config.ts` 中设置 `injectRegister: false`，并在 `index.html` 手写协议判断：仅 `http://` / `https://` 下注册 `sw.js`，APK 的 `file://` 环境会跳过，避免 `unhandledrejection`。
+
+`sw.js`、`workbox-xxx.js` 会保留给 HTTPS/PWA 部署使用；APK 中不会生效，也不会主动注册。
 
 ### 网络权限
 
@@ -96,12 +97,22 @@ Display 需要与 Core 中转服务通过 WebSocket 通信，必须在 manifest.
 
 ### 已知问题：qr-scanner Worker 在 `file://` 协议下被拦截
 
-HBuilderX 5+ APK 使用 `file://` 协议加载应用，Chromium WebView v130+ 把每个 `file://` 文档视作独立的 opaque origin，导致 `qr-scanner` 的 `import("./qr-scanner-worker.min.js")` 跨 origin 拦截、Worker 创建失败。表现为摄像头能开、UI 显示正常，但**扫任何二维码都没反应**，控制台无任何错误（`qr-scanner` 内部 try/catch 静默吞错）。
+早期实现依赖 `qr-scanner` Worker，在 HBuilderX 5+ APK 的 `file://` 协议下会被 opaque origin 限制影响，表现为摄像头能开但扫码无反应。
 
-**已自动处理**（[known-issues.md#issue-1](./known-issues.md) 方案 A）：`PairingPage.tryQrScanner` 传入 `onDecodeError` 回调，引擎失败时检测 `(window as any).plus?.barcode`，存在（HBuilderX APK）则销毁当前 scanner、提示"正在切换到系统扫码"300ms 后调 `plus.barcode.scan()` 走 HBuilderX 原生扫码。**用户感知**：扫码页会多停留 300ms，然后弹原生扫码 UI。
+**当前实现**：Display 已改为 `getUserMedia + jsQR` 页面内预览优先，不再依赖 `qr-scanner` Worker。启动失败时按顺序 fallback：
+
+1. HBuilderX `plus.barcode`
+2. HBuilderX `plus.camera` 拍照识别
+3. 手动输入
 
 **验证清单**（重新打包后必测）：
-1. 摄像头是否成功打开
-2. 是否自动弹出 HBuilderX 原生扫码 UI
+1. 页面内摄像头预览是否成功打开
+2. 模拟器/无摄像头环境是否显示清晰 fallback 文案
 3. 识别配对码后是否进入 Dashboard
-4. 失败时调试控制台「错误」标签应有 `qr-scanner 引擎失败` 记录
+4. 调试控制台是否记录扫码能力：协议、`isSecureContext`、`getUserMedia`、`plus.barcode`、`plus.camera`、UA
+
+### 局域网扫描
+
+配对页的 🔍 扫描只探测**当前手机 IP 所在的 `/24` 网段**。例如手机 IP 为 `192.168.10.123`，只扫描 `192.168.10.1-254` 的 `30001` 端口。
+
+如果 HBuilderX 环境无法通过 `plus.networkinfo.getCurrentIp()` 获取本机 IP，扫描会提示手动输入 Core 地址，不再扫描常见网段。

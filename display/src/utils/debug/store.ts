@@ -33,6 +33,8 @@ const MAX_ERROR = 50;
 const TEXT_MAX = 500;
 const STACK_MAX = 1000;
 const META_MAX = 200;
+const PERSIST_KEY = "__sideloom_debug__";
+const PERSIST_MAX_ENTRIES = 100;
 
 function truncate(s: string, max: number): string {
   return s.length > max ? s.slice(0, max) + "…" : s;
@@ -52,12 +54,56 @@ function stringifyArgs(args: unknown[]): string {
   return out.length > TEXT_MAX ? out.slice(0, TEXT_MAX) + "…" : out;
 }
 
+function persistEntries(entries: LogEntry[]) {
+  try {
+    const slim = entries.slice(-PERSIST_MAX_ENTRIES).map((e) => ({
+      i: e.id,
+      t: e.ts,
+      l: e.level,
+      k: e.kind,
+      x: e.text,
+      m: e.meta,
+    }));
+    localStorage.setItem(PERSIST_KEY, JSON.stringify(slim));
+  } catch {
+    /* quota exceeded or unavailable */
+  }
+}
+
+function restoreEntries(): LogEntry[] {
+  try {
+    const raw = localStorage.getItem(PERSIST_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr.map((e: any) => ({
+      id: e.i ?? 0,
+      ts: e.t ?? 0,
+      level: e.l ?? "log",
+      kind: e.k ?? "console",
+      text: e.x ?? "",
+      meta: e.m,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 export class DebugStore {
   private main: LogEntry[] = [];
   private errors: LogEntry[] = [];
   private subs = new Set<() => void>();
   private nextId = 1;
   private panelOpen = false;
+
+  constructor() {
+    const restored = restoreEntries();
+    if (restored.length > 0) {
+      this.main = restored;
+      this.nextId = Math.max(...restored.map((e) => e.id), 0) + 1;
+      this.errors = restored.filter((e) => e.kind === "error" || e.level === "error").slice(-MAX_ERROR);
+    }
+  }
 
   record(entry: { kind: LogKind; level: LogLevel; text: string; meta?: LogMeta }) {
     const e: LogEntry = {
@@ -75,6 +121,15 @@ export class DebugStore {
       if (this.errors.length > MAX_ERROR) this.errors.shift();
     }
     this.notify();
+    persistEntries(this.main);
+  }
+
+  bootCheckpoint(stage: string) {
+    this.record({
+      kind: "console",
+      level: "log",
+      text: `[boot] ${stage} at ${new Date().toISOString()}`,
+    });
   }
 
   recordConsole(level: LogLevel, args: unknown[]) {

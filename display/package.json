@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "embla-carousel-react": "^8.6.0",
-    "qr-scanner": "^1.4.2",
+    "jsqr": "^1.4.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.6.0"

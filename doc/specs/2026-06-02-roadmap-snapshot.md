@@ -1,11 +1,11 @@
 # Sideloom 待办与排期快照
 
-> 最近更新：2026-06-02（增补 Issue #4 #5 热修 + 真机回归）
+> 最近更新：2026-06-04（Display 扫码/稳定性/局域网扫描修复后刷新）
 > 范围：core / plugin / display 三包 + docs 全量未开发项
 
 ## 概述
 
-主线三步走 + 21 项高优改进已全部完成。2026-06-02 真机测试中（Redmi K60 / HBuilderX 5+ APK）新暴露 2 个 bug（**Issue #4** SW unhandledrejection、**Issue #5** videoRef 时序），已 ad-hoc 修复待真机验证。同日代码审查发现 3 个 Critical 问题（**Issue #6**），已修复并构建 v1.0.1。
+主线三步走 + 高优改进已全部完成。2026-06-04 完成 Display 扫码与稳定性修复：扫码改为 `getUserMedia + jsQR` 页面预览优先，HBuilderX 原生能力作为 fallback；局域网扫描改为只扫描当前手机 IP 所在 `/24` 网段；同时修复空清单同步、排序状态、WS 生命周期、Wake Lock 释放、同名任务回写等问题。
 
 **数据来源**：
 - `known-issues.md` — Issue #1-#5
@@ -17,17 +17,17 @@
 
 ---
 
-## 🚨 P0 Hotfix（2026-06-02 ad-hoc）
+## ✅ 最近完成（2026-06-04）
 
-真机回归中暴露的 2 个新 bug，已在用户要求下紧急修复，**均待真机验证**：
+| # | 事项 | 状态 |
+|---|------|------|
+| H1 | 扫码重构：`getUserMedia + jsQR` 优先，fallback `plus.barcode` / `plus.camera` / 手动输入 | ✅ 已构建 |
+| H2 | Debug 日志持久化、ErrorBoundary、启动分段打点 | ✅ 已构建 |
+| H3 | 局域网扫描只扫当前手机 IP 所在 `/24` 网段 | ✅ 已构建 |
+| H4 | 空清单同步、排序 state、WS cleanup、Wake Lock release | ✅ 已构建 |
+| H5 | Display `taskId` 回写，Plugin 优先按 id 匹配任务 | ✅ Display + Plugin 构建通过 |
 
-| # | 事项 | 修复提交 | 状态 | 估时验证 |
-|---|------|---------|------|---------|
-| H1 | **Issue #4 SW 注册 on file://** — vite-plugin-pwa 自动生成 `registerSW.js` 缺 `.catch()`，HBuilderX APK 启动时触发 unhandledrejection | `display/vite.config.ts` (`injectRegister: false`) + `display/index.html` (手写协议判断 + `.catch()`) | ✅ 已修 ⏸ 待验证 | 1h |
-| H2 | **Issue #5 videoRef 时序** — `setScanning(true)` 后单 rAF 不够，冷启动下 `videoRef.current` 仍为 null | `display/src/pages/PairingPage.tsx` 轮询 30 帧 ≈500ms | ✅ 已修 ⏸ 待验证 | 1h |
-| H0 | **Issue #1 真机验证** — 旧版（无 H1/H2 修复）真机测试发现旧问题 + 新 bug，已在新版中一并修复 | 包含在 H1 + H2 中 | ✅ 已修 ⏸ 待验证 | 0h（一起回归）|
-
-**关联**：[known-issues.md#issue-4](./../known-issues.md#issue-4-hbuilderx-apk-启动期-unhandledrejectionserviceworker-注册失败) · [#5](./../known-issues.md#issue-5-hbuilderx-apk-冷启动扫码-视频元素未就绪) · [#1](./../known-issues.md#issue-1-hbuilderx-apk-上二维码扫码无反应)
+**下一步重点**：HBuilderX 真机回归。重点观察摄像头预览、`plus.networkinfo.getCurrentIp()`、扫码 fallback、空清单同步和任务回写。
 
 ---
 
@@ -37,10 +37,10 @@
 
 | # | 事项 | 来源 | 依赖 | 估时 |
 |---|------|------|------|------|
-| **H0-H2** | **真机回归验证**（已修复的 3 个 Issue 一并验证）| hotfix | HBuilderX 重新打包 | 2-3h |
+| 1 | **HBuilderX 真机回归验证**（扫码、局域网扫描、WS 生命周期、常亮释放、任务回写）| hotfix | HBuilderX 重新打包 | 2-3h |
 | 2 | **Issue #3 旧版 WebView 兼容** — HUAWEI nova 3e 等老设备白屏 | `known-issues#issue-3` / `specs/old-webview-compat` | 独立可排 | 0.5-1d |
 | 3 | **Dock 重新连接 = 整页 reload** — 丢失番茄钟/滚动位置等运行时状态 | `display-features#dock-按钮已知问题` | 改 `useWebSocket.ts` + `DashboardPage` | 1-2h |
-| 4 | **Dock 重新配对不清 token** — 跳回首页可能自动用旧 token 重新连 | `display-features#dock-按钮已知问题` | 1-2 行 | 10min |
+| 4 | **Dock 重新配对不清 token** — 首页仍保留旧配对信息 | `display-features#dock-按钮已知问题` | `clearStore()` + UI 文案 | 10min |
 
 ### 🟡 P1（重要 / 用户感知明显）
 
@@ -95,8 +95,8 @@
 ```
 🚨 Hotfix 验证（必须先做）
   H1 SW 修复 ─┐
-  H2 videoRef ─┼─→ H0 真机回归（一次性，3 个 Issue 一起测）
-  H0 旧 fallback ┘
+  H2 videoRef ─┼─→ H0 真机回归（一次性，4 个 Issue 一起测）
+  H3 BarcodeDetector ┘
         ↓ 验证通过
 Sprint 1
   ├─ #4 重新配对清 token（10min，独立）

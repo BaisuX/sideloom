@@ -16,10 +16,13 @@
 | 文档 | 说明 |
 |------|------|
 | [implementation-roadmap.md](./implementation-roadmap.md) | **实现路线图**：3 步已全部完成，高优先级改进已全部完成，含验证链路 |
+| [specs/2026-06-02-roadmap-snapshot.md](./specs/2026-06-02-roadmap-snapshot.md) | **待办与排期快照**：全量未开发项汇总 + Sprint 排期 + 依赖图 |
 | [plugin-development.md](./plugin-development.md) | 插件开发进度、功能说明、变更记录 |
 | [display-features.md](./display-features.md) | **Display 功能盘点**：配对页、仪表盘、Dock 栏、布局、调试控制台 |
 | [usage.md](./usage.md) | **使用说明**：启动步骤、日常使用、故障排查 |
 | [known-issues.md](./known-issues.md) | **已知问题与排查笔记**：已定位的 bug、根因、验证方法、修复方向 |
+| [../docs/display-stability-issues.md](../docs/display-stability-issues.md) | **Display 稳定性记录**：扫码、调试、WS、Wake Lock、局域网扫描修复汇总 |
+| [../docs/qr-scanner-issue-analysis.md](../docs/qr-scanner-issue-analysis.md) | **扫码专项分析**：旧 qr-scanner 问题、当前 jsQR 管线与回归清单 |
 
 ### 打包与发布
 
