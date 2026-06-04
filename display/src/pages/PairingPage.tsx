@@ -2,7 +2,7 @@ import { useState, useEffect, FormEvent, useRef, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { getStore, setStore } from "../utils";
 import { getKnownCoreAddresses, rememberCoreAddress } from "../utils/store";
-import { scanLocalCores, type ScanResult } from "../utils/network-scan";
+import { scanLocalCores, combinedAbortSignal, type ScanResult } from "../utils/network-scan";
 import { getDeviceDefaultName, onDeviceNameReady } from "../utils/device-info";
 import { useLongPress } from "../hooks/useLongPress";
 import { openDebugPanel, recordDebug } from "../utils/debug";
@@ -210,32 +210,45 @@ export function PairingPage() {
 
     if (candidates.length === 0) return null;
 
+    // 单地址：静默探测
     if (candidates.length === 1) {
+      const ctrl = new AbortController();
+      (ctrl.signal as any).silent = true;
+      const timer = setTimeout(() => ctrl.abort(), 3000);
       try {
-        const resp = await fetch(`http://${candidates[0]}/api/pairing-code`);
+        const resp = await fetch(`http://${candidates[0]}/api/pairing-code`, { signal: ctrl.signal });
         if (resp.ok) return candidates[0];
       } catch { /* ignore */ }
+      finally { clearTimeout(timer); }
       return null;
     }
 
-    // Concurrent probe: race all candidates
-    const results = await Promise.allSettled(
-      candidates.map(async (addr) => {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 3000);
+    // 多地址：竞速，第一个成功后 abort 其余
+    const masterCtrl = new AbortController();
+    return new Promise<string | null>((resolve) => {
+      let resolved = false;
+      let settled = false;
+      const settle = (addr: string | null) => {
+        if (settled) return;
+        settled = true;
+        resolved = true;
+        masterCtrl.abort();
+        resolve(addr);
+      };
+
+      candidates.forEach(async (addr) => {
+        const signal = combinedAbortSignal(masterCtrl.signal, new AbortController().signal);
+        (signal as any).silent = true;
+        const timer = setTimeout(() => {}, 3000);
         try {
-          const resp = await fetch(`http://${addr}/api/pairing-code`, { signal: ctrl.signal });
-          if (resp.ok) return addr;
+          const resp = await fetch(`http://${addr}/api/pairing-code`, { signal });
+          if (!settled && resp.ok) settle(addr);
         } catch { /* ignore */ }
         finally { clearTimeout(timer); }
-        throw new Error("unreachable");
-      })
-    );
+      });
 
-    for (const r of results) {
-      if (r.status === "fulfilled" && r.value) return r.value;
-    }
-    return null;
+      setTimeout(() => settle(null), 3000);
+    });
   }
 
   async function doPair(e?: FormEvent) {

@@ -1,5 +1,11 @@
 import { getDebugStore, type LogLevel } from "./store";
 
+declare global {
+  interface AbortSignal {
+    silent?: boolean;
+  }
+}
+
 let consolePatched = false;
 let errorsPatched = false;
 let fetchPatched = false;
@@ -71,25 +77,30 @@ export function patchFetch() {
         ? input.href
         : input.url;
     const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+    const silent = (init?.signal as any)?.silent === true;
     try {
       const res = await originalFetch(input, init);
       const duration = Date.now() - start;
-      const ct = res.headers.get("content-type") || "";
-      let preview = "";
-      if (/json|text|xml/.test(ct) && res.body) {
-        try {
-          const cloned = res.clone();
-          const text = await cloned.text();
-          preview = text.slice(0, META_PREVIEW);
-        } catch {
-          /* binary or unreadable */
+      if (!silent) {
+        const ct = res.headers.get("content-type") || "";
+        let preview = "";
+        if (/json|text|xml/.test(ct) && res.body) {
+          try {
+            const cloned = res.clone();
+            const text = await cloned.text();
+            preview = text.slice(0, META_PREVIEW);
+          } catch {
+            /* binary or unreadable */
+          }
         }
+        store.recordFetch({ url, method, status: res.status, durationMs: duration, responsePreview: preview });
       }
-      store.recordFetch({ url, method, status: res.status, durationMs: duration, responsePreview: preview });
       return res;
     } catch (e) {
       const duration = Date.now() - start;
-      store.recordFetch({ url, method, status: 0, durationMs: duration, responsePreview: String(e) });
+      if (!silent) {
+        store.recordFetch({ url, method, status: 0, durationMs: duration, responsePreview: String(e) });
+      }
       throw e;
     }
   };

@@ -1,7 +1,7 @@
 // 局域网 Core 扫描工具
 // 只扫描当前手机 IP 所在的 /24 网段，例如 192.168.10.123 -> 192.168.10.*。
 
-function combinedAbortSignal(a: AbortSignal, b: AbortSignal): AbortSignal {
+export function combinedAbortSignal(a: AbortSignal, b: AbortSignal): AbortSignal {
   if (typeof AbortSignal.any === "function") return AbortSignal.any([a, b]);
   const ctrl = new AbortController();
   const onAbort = () => ctrl.abort();
@@ -48,6 +48,7 @@ export function subnetOf(ip: string): string | null {
 
 /** 单次探测某地址是否为 Sideloom Core */
 async function probe(host: string, port: number, signal: AbortSignal): Promise<boolean> {
+  (signal as any).silent = true;
   try {
     const resp = await fetch(`http://${host}:${port}/api/pairing-code`, {
       method: "GET",
@@ -67,7 +68,8 @@ async function scanHosts(
   hosts: string[],
   port: number,
   onFound: (host: string) => void,
-  signal: AbortSignal
+  signal: AbortSignal,
+  stopOnFirst = false
 ): Promise<void> {
   const queue = [...hosts];
   const workers: Promise<void>[] = [];
@@ -79,10 +81,15 @@ async function scanHosts(
           if (!host) break;
           const ctrl = new AbortController();
           const inner = combinedAbortSignal(ctrl.signal, signal);
+          (inner as any).silent = true;
           const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
           try {
             if (await probe(host, port, inner)) {
               onFound(host);
+              if (stopOnFirst) {
+                signal.dispatchEvent(new Event("abort"));
+                return;
+              }
             }
           } finally {
             clearTimeout(timer);
@@ -100,9 +107,11 @@ export async function scanLocalCores(opts?: {
   history?: string[];
   onProgress?: (msg: string) => void;
   signal?: AbortSignal;
+  stopOnFirst?: boolean;
 }): Promise<ScanResult[]> {
   const port = opts?.port ?? DEFAULT_PORT;
   const externalSignal = opts?.signal ?? new AbortController().signal;
+  const stopOnFirst = opts?.stopOnFirst ?? false;
   const results: ScanResult[] = [];
   const seen = new Set<string>();
 
@@ -130,7 +139,11 @@ export async function scanLocalCores(opts?: {
     .map((a) => a.split(":")[0])
     .filter((host) => subnetOf(host) === mySubnet);
   if (historyHosts.length > 0) {
-    await scanHosts(historyHosts, port, (h) => add(h, "history"), externalSignal);
+    await scanHosts(historyHosts, port, (h) => add(h, "history"), externalSignal, stopOnFirst);
+    if (stopOnFirst && results.length > 0) {
+      opts?.onProgress?.(`扫描完成，找到 ${results.length} 个 Core`);
+      return results;
+    }
   }
 
   const hosts: string[] = [];
@@ -139,7 +152,8 @@ export async function scanLocalCores(opts?: {
     hosts.filter((h) => !seen.has(h)),
     port,
     (h) => add(h, "current-subnet"),
-    externalSignal
+    externalSignal,
+    stopOnFirst
   );
 
   opts?.onProgress?.(`扫描完成，找到 ${results.length} 个 Core`);
