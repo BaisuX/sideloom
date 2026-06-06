@@ -1,7 +1,7 @@
 # Display 旧版 WebView 兼容方案
 
 **日期**：2026-06-02
-**状态**：📋 待排期，未实施
+**状态**：✅ 已实施，待 Android 8 真机回归
 **关联设备**：HUAWEI nova 3e（Android 8 + EMUI 8.0，系统 WebView 估计 Chrome 61-64）
 **作用范围**：`display/` 包（仅 Display SPA，不影响 Core / Plugin）
 **优先级**：🟡 中（HBuilderX 真机 APK 是核心发布目标，旧设备有用户基础）
@@ -36,9 +36,9 @@
 | # | 事实 |
 |---|------|
 | 1 | `display/tsconfig.json` 设 `"target": "ES2022"` |
-| 2 | `display/vite.config.ts` **未设** `build.target`，Vite 默认 `esnext`（不做语法降级）|
-| 3 | esbuild 默认会把 `?.`（ES2020）降级为三元 `(x==null?void 0:x.y)`，但**不降级 `??`**（ES2020）|
-| 4 | 源码使用 `??`（空值合并运算符），bundle 中残留 4 处 |
+| 2 | 修复前 `display/vite.config.ts` **未设旧浏览器构建策略**，Vite 产物面向现代浏览器 |
+| 3 | 修复前 bundle 中可能残留 `??`、动态 import、`type="module"` 等旧 WebView 解析风险 |
+| 4 | 修复后引入 `@vitejs/plugin-legacy`，同时输出现代包与 `nomodule` legacy 包 |
 | 5 | HUAWEI nova 3e Android 8 + EMUI 8.0 + 华为 Google 关系紧张 → 系统 WebView 大概率 **Chrome 61-64**，未更新 |
 | 6 | Chrome 80+ 才支持 `??`（nullish coalescing）|
 | 7 | HBuilderX 5+ APK 使用**系统 WebView**（`manifest.json` 默认 `"kernel": "WebviewPlus"` / `"UIWebview"`）|
@@ -48,8 +48,8 @@
 
 | 证据 | 验证方法 |
 |------|----------|
-| `vite.config.ts` 无 `build.target` | `grep -n "build" display/vite.config.ts` |
-| Bundle 含 `??` | `grep -c '??[^=]' display/dist/assets/index-*.js` 返回 4 |
+| 修复前无 legacy 构建 | `display/vite.config.ts` 未引入 `@vitejs/plugin-legacy` |
+| 修复后存在 legacy 产物 | `display/dist/assets/index-legacy-*.js` 与 `polyfills-legacy-*.js` |
 | Chrome 64 不支持 `??` | [MDN 可选链浏览器兼容性表](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Nullish_coalescing#browser_compatibility) |
 | 模拟器 OK / 真机白屏 | 用户实测 |
 | 设备 WebView 版本 | 实际机器「设置 → 应用 → Android System WebView → 版本号」可查 |
@@ -59,7 +59,7 @@
 | 风险 | Chrome 要求 | 当前代码使用 | 备注 |
 |------|------------|-------------|------|
 | `??` (空值合并) | 80+ | `PairingPage.tsx:265` `network-scan.ts:42` 等 | 已被识别为根因 |
-| `Promise.allSettled` | 76+ | `PairingPage.tsx:250` 多地址并发探测 | esbuild 不 polyfill 运行时 API |
+| `Promise.allSettled` | 76+ | 当前未使用 | legacy polyfills 可覆盖后续误用，但仍建议避免 |
 | `String.replaceAll` | 85+ | 暂未使用 | 风险低 |
 | `Object.hasOwn` | 93+ | 暂未使用 | 风险低 |
 | `Array.prototype.findLast` | 97+ | 暂未使用 | 风险低 |
@@ -75,20 +75,21 @@
 
 | # | 决策项 | 选定 |
 |---|--------|------|
-| 1 | Vite `build.target` | `chrome61`（覆盖 Android 8 系统 WebView 几乎所有版本，保留 async/await） |
-| 2 | `Promise.allSettled` 处理 | 改为手写 `Promise.all(items.map(p => p.then(v => ({status:'fulfilled',value:v}), e => ({status:'rejected',reason:e}))))`（避免引入 polyfill）|
-| 3 | 运行时 API polyfill | 不引入 `core-js`（包体积成本 ~30KB gzipped，与「保持轻量」原则冲突） |
-| 4 | 是否回退更低 target | 否，`chrome61` 已覆盖已知最旧设备 |
-| 5 | 是否降级 React 19 | 否，React 19 官方支持 evergreen，但 `chrome61` 下未测试；如验证失败考虑用 `@vitejs/plugin-legacy` + systemjs |
-| 6 | 触发条件 | **永久生效**（不需要运行时检测；老设备永远走降级路径，新设备多解析几行也不痛） |
+| 1 | 构建策略 | 引入 `@vitejs/plugin-legacy@6`，匹配当前 Vite 6 |
+| 2 | legacy 目标 | `targets: ["Chrome >= 61", "Android >= 8"]` |
+| 3 | modern 目标 | 使用 plugin-legacy 默认现代基线（Chrome 64+ 等），避免现代包残留 `??` 等高风险语法 |
+| 4 | 运行时 API polyfill | `modernPolyfills: true`，legacy 包由插件按实际用法注入 `core-js` / SystemJS |
+| 5 | 是否回退更低 target | 否，`chrome61` 已覆盖已知最旧设备 |
+| 6 | 是否降级 React 19 | 否，React 19 官方支持 evergreen，但 `chrome61` 下仍需真机验证 |
+| 7 | 触发条件 | **永久生效**（不需要运行时检测；老设备永远走降级路径，新设备多解析几行也不痛） |
 
 ### 3.2 改动清单
 
 | 文件 | 改动 | 预估 |
 |------|------|------|
-| `display/vite.config.ts` | 新增 `build: { target: 'chrome61' }` | 3 行 |
-| `display/src/pages/PairingPage.tsx` | 1 处 `Promise.allSettled` 改为手写实现 | ~6 行 |
-| `display/src/utils/network-scan.ts` | 检查 `AbortSignal.any` polyfill 已存在（已 OK，无需改）| 0 |
+| `display/package.json` / `package-lock.json` | 新增 `@vitejs/plugin-legacy@6` | 已完成 |
+| `display/vite.config.ts` | 新增 legacy 插件配置，输出现代包 + legacy 包 | 已完成 |
+| `display/src/**` | 检查 `Promise.allSettled` 等高风险 API，当前无需修改 | 已完成 |
 | `display/dist/**` | 重新 build 后由 `git add -f` 同步到 Git（HBuilderX 打包依赖）| 自动 |
 
 ### 3.3 关键代码片段
@@ -98,50 +99,19 @@
 ```ts
 export default defineConfig({
   base: "./",
-  build: {
-    target: "chrome61",   // ← 新增
-  },
-  plugins: [ /* ... */ ],
-  server: { /* ... */ },
+  plugins: [
+    react(),
+    legacy({
+      targets: ["Chrome >= 61", "Android >= 8"],
+      modernPolyfills: true,
+      renderLegacyChunks: true,
+    }),
+    // ...
+  ],
 });
 ```
 
-#### Promise.allSettled 手写替换（PairingPage.tsx:250 附近）
-
-```ts
-// 旧
-const results = await Promise.allSettled(
-  candidates.map(async (host) => {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 3000);
-    try {
-      const r = await fetch(`http://${host}/api/pairing-code`, { signal: ctrl.signal });
-      if (r.ok) return host;
-    } catch {} finally { clearTimeout(timer); }
-    throw new Error("unreachable");
-  })
-);
-for (const r of results) if (r.status === "fulfilled" && r.value) return r.value;
-
-// 新（等价语义，ES2017+ 兼容）
-const results = await Promise.all(
-  candidates.map((host) =>
-    (async () => {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 3000);
-      try {
-        const r = await fetch(`http://${host}/api/pairing-code`, { signal: ctrl.signal });
-        if (r.ok) return host;
-      } catch {} finally { clearTimeout(timer); }
-      throw new Error("unreachable");
-    })().then(
-      (v) => ({ status: "fulfilled" as const, value: v }),
-      (e) => ({ status: "rejected" as const, reason: e })
-    )
-  )
-);
-for (const r of results) if (r.status === "fulfilled" && r.value) return r.value;
-```
+构建后 `index.html` 会同时包含现代 `type="module"` 入口、旧 WebView fallback 检测脚本、`nomodule` legacy 入口和 SystemJS polyfill。Android 8 旧 WebView 若不支持动态 import / import.meta，会回退加载 `index-legacy-*.js`。
 
 ---
 
@@ -150,8 +120,8 @@ for (const r of results) if (r.status === "fulfilled" && r.value) return r.value
 | 风险 | 缓解 |
 |------|------|
 | `chrome61` 不覆盖真正 2017 年前的 Android 5/6 设备 | Obsidian 最低要求 Android 7（API 24），这批用户不是目标 |
-| React 19 在 chrome61 上未官方测试，可能有隐藏问题 | 修复后真机验证；如不通过考虑 `@vitejs/plugin-legacy` |
-| esbuild 降级后 bundle 略大（手写三元比 `??` 啰嗦）| 预估 +0.5-1KB gzipped，可接受 |
+| React 19 在 chrome61 上未官方测试，可能有隐藏问题 | 已引入 `@vitejs/plugin-legacy` 降低语法风险，仍需 Android 8 真机验证 |
+| legacy 产物增大包体 | legacy 入口和 polyfills 只服务旧 WebView；HBuilderX APK 包体增加可接受 |
 | 修复后开发体验：本地 vite dev 也会用 chrome61 target 吗？| Vite dev 默认不应用 build.target（dev 不打包），不影响 |
 | 修复可能暴露其他 modern API 缺失（如 BarcodeDetector、WebUSB）| 当前 Display 不依赖这些；qr-scanner fallback 已处理扫码链路 |
 | PWA Service Worker 缓存旧 bundle | 修复后首次访问会拿到新 SW + 新 chunk；如用户没刷新 SW 仍指向旧入口，需 `unregister` 一次 |
@@ -184,17 +154,15 @@ for (const r of results) if (r.status === "fulfilled" && r.value) return r.value
 ### 5.3 自动化检查（修复后一次性脚本）
 
 ```bash
-# 1. 确认 bundle 不再有 `??` / `?.`
-grep -cE '\?\?[^=]|\?\.' display/dist/assets/index-*.js
-# 期望：0
+# 1. 确认生成 legacy 产物
+ls display/dist/assets/*legacy*.js
 
-# 2. 确认 bundle 不再有 `Promise.allSettled`
+# 2. 确认源码未重新引入 Promise.allSettled
 grep -c 'Promise\.allSettled' display/dist/assets/index-*.js
 # 期望：0
 
-# 3. 确认 vite.config 已设 target
-grep -A1 'build:' display/vite.config.ts
-# 期望包含 target: "chrome61"
+# 3. 确认 vite.config 已启用 legacy
+grep -n '@vitejs/plugin-legacy\\|targets' display/vite.config.ts
 ```
 
 ---
@@ -212,11 +180,10 @@ grep -A1 'build:' display/vite.config.ts
 
 | 阶段 | 内容 | 工时估算 |
 |------|------|----------|
-| 1 | 应用 `build.target: 'chrome61'` + `Promise.allSettled` 重写 | 30 分钟 |
-| 2 | 重新 build 并 `git add -f` 同步 dist | 5 分钟 |
-| 3 | HBuilderX 真机部署到 HUAWEI nova 3e + 至少 1 台新手机回归 | 1-2 小时（含装包、配对、滑动等） |
-| 4 | （如有 React 19 兼容问题）引入 `@vitejs/plugin-legacy` | 2-3 小时 |
-| **合计** | | **0.5-1 天** |
+| 1 | 引入 `@vitejs/plugin-legacy@6` 并配置 Chrome 61 / Android 8 目标 | ✅ 已完成 |
+| 2 | 重新 build 并 `git add -f` 同步 dist | ✅ 已完成 |
+| 3 | HBuilderX 真机部署到 HUAWEI nova 3e + 至少 1 台新手机回归 | 待用户真机验证 |
+| **合计** | | 代码侧已完成，剩余真机回归 |
 
 ---
 

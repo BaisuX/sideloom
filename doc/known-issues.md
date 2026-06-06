@@ -1,11 +1,11 @@
 # Sideloom 已知问题与排查笔记
 
-> 最近更新：2026-06-04  
+> 最近更新：2026-06-06  
 > 记录实际遇到的问题、当前状态、验证方法和后续修复方向。
 
 ## 当前状态
 
-Display 端本轮稳定性修复已完成，`display` 与 `plugin` 均已构建通过。
+Display 端稳定性修复与旧 Android WebView 兼容构建已完成，`display` 已构建通过。
 
 | 问题 | 状态 | 说明 |
 |------|------|------|
@@ -21,7 +21,7 @@ Display 端本轮稳定性修复已完成，`display` 与 `plugin` 均已构建�
 | 常亮模式未释放 Wake Lock | ✅ 已修复 | 保存并释放 `WakeLockSentinel` |
 | 同名任务回写可能误更新 | ✅ 已修复 | Display 发送 `taskId`，Plugin 优先按 id 匹配 |
 | 局域网扫描过慢/误扫常见网段 | ✅ 已修复 | 只扫描当前手机 IP 所在 `/24` 网段 |
-| 旧 Android WebView 白屏 | 📋 待排期 | 详见 `specs/2026-06-02-old-webview-compat.md` |
+| 旧 Android WebView 白屏 | ✅ 已修复，待 Android 8 真机回归 | 引入 `@vitejs/plugin-legacy@6`，生成 `nomodule` legacy 包与 polyfills，详见 `specs/2026-06-02-old-webview-compat.md` |
 
 ## 当前扫码策略
 
@@ -83,4 +83,4 @@ Display 端本轮稳定性修复已完成，`display` 与 `plugin` 均已构建�
 
 ### 旧 Android WebView 白屏
 
-HUAWEI nova 3e 等旧 Android 设备可能因为 WebView 语法支持不足导致白屏。后续计划见 [specs/2026-06-02-old-webview-compat.md](./specs/2026-06-02-old-webview-compat.md)。
+HUAWEI nova 3e 等旧 Android 设备可能因为 WebView 语法支持不足导致白屏。当前已通过 `@vitejs/plugin-legacy` 输出 legacy bundle / SystemJS / polyfills，重新构建后的 `display/dist/` 可供 HBuilderX 打包验证。详情见 [specs/2026-06-02-old-webview-compat.md](./specs/2026-06-02-old-webview-compat.md)。

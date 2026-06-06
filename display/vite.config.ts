@@ -1,11 +1,17 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import legacy from "@vitejs/plugin-legacy";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
   base: "./",
   plugins: [
     react(),
+    legacy({
+      targets: ["Chrome >= 61", "Android >= 8"],
+      modernPolyfills: true,
+      renderLegacyChunks: true,
+    }),
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: false,
