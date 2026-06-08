@@ -1,11 +1,12 @@
 # Sideloom 已知问题与排查笔记
 
-> 最近更新：2026-06-06  
+> 最近更新：2026-06-08
 > 记录实际遇到的问题、当前状态、验证方法和后续修复方向。
 
 ## 当前状态
 
 Display 端稳定性修复与旧 Android WebView 兼容构建已完成，`display` 已构建通过。
+Plugin v1.1.0 已完成二层子任务、待办关联文档短标签、PARA 演示仓库和知识库首页精简；Display 端子任务展示/回写仍按后续 Issue #7 处理。
 
 | 问题 | 状态 | 说明 |
 |------|------|------|
@@ -22,6 +23,7 @@ Display 端稳定性修复与旧 Android WebView 兼容构建已完成，`displa
 | 同名任务回写可能误更新 | ✅ 已修复 | Display 发送 `taskId`，Plugin 优先按 id 匹配 |
 | 局域网扫描过慢/误扫常见网段 | ✅ 已修复 | 只扫描当前手机 IP 所在 `/24` 网段 |
 | 旧 Android WebView 白屏 | ✅ 已修复，待 Android 8 真机回归 | 引入 `@vitejs/plugin-legacy@6`，生成 `nomodule` legacy 包与 polyfills，详见 `specs/2026-06-02-old-webview-compat.md` |
+| Display 不展示二层子任务 | 📋 待开发 | Plugin 已按二层 Markdown 子任务读写；Display 仍按单层任务解析，后续需扩展解析和 `kanban:task-update` 回写 |
 
 ## 当前扫码策略
 

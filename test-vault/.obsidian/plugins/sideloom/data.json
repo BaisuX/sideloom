@@ -1,75 +1,100 @@
 {
   "dailyNote": {
-    "templateFile": "daily/daily-template.md",
-    "outputFolder": "daily",
-    "fileNameFormat": "daily-{{date}}"
+    "templateFile": "90-系统管理/10-模板/每日笔记模板.md",
+    "outputFolder": "40-输入输出/40-日常记录/每日日志",
+    "fileNameFormat": "YYYY-MM-DD"
   },
   "newNote": {
-    "templateFile": "note/note-template.md",
-    "outputFolder": "note",
+    "templateFile": "",
+    "outputFolder": "00-收件箱/00-快速记录",
     "fileNameFormat": "note-{{date}}"
   },
   "idea": {
-    "templateFile": "idea/idea-template.md",
-    "outputFolder": "idea",
+    "templateFile": "90-系统管理/10-模板/快速记录模板.md",
+    "outputFolder": "00-收件箱/00-快速记录",
     "fileNameFormat": "idea-{{date}}"
   },
-  "taskOutputFolder": "task",
+  "taskOutputFolder": "40-输入输出/40-日常记录/待办清单",
   "modeSelected": true,
   "syncMode": false,
   "coreLaunch": {
     "mode": "managed",
-    "binaryPath": "D:\\Baisu\\Documents\\CodeProjects\\OpenCodeProjects\\sideloom\\release-assets\\sideloom-core-windows-x64.exe",
-    "autoStart": true,
+    "binaryPath": "",
+    "autoStart": false,
     "keepAlive": false
   },
   "coreUrl": "ws://localhost:30001/ws",
-  "coreToken": "sk_464bd97dbfca4f01b1343ec5bfd9a74a",
+  "coreToken": "",
   "displayUrl": "http://localhost:30002",
-  "tasks": [
-    {
-      "id": "t1",
-      "label": "完成 Sideloom 插件原型设计",
-      "priority": "high",
-      "done": false
+  "dashboard": {
+    "enabled": true,
+    "sections": [
+      "quickCapture",
+      "tasks",
+      "inbox",
+      "knowledgeMaps",
+      "reviews",
+      "quickLinks"
+    ],
+    "inbox": {
+      "folder": "00-收件箱/00-快速记录",
+      "staleDays": 7,
+      "limit": 6
     },
-    {
-      "id": "t2",
-      "label": "Review 技术方案文档",
-      "priority": "high",
-      "done": true
+    "projects": {
+      "folder": "10-项目执行",
+      "indexFile": "10-项目执行/项目总览.md",
+      "limit": 6
     },
-    {
-      "id": "t3",
-      "label": "同步本周任务到手机端",
-      "priority": "medium",
-      "done": false
-    },
-    {
-      "id": "t4",
-      "label": "整理灵感笔记分类标签",
-      "priority": "low",
-      "done": false
-    }
-  ],
-  "weekTasks": [
-    {
-      "id": "w1",
-      "label": "Obsidian 插件 UI 开发",
-      "dueLabel": "周五",
-      "dotColor": "accent"
-    },
-    {
-      "id": "w2",
-      "label": "后端 API 联调测试",
-      "dueLabel": "周六",
-      "dotColor": "warning"
-    },
-    {
-      "id": "w3",
-      "label": "文档更新 & 发布",
-      "dueLabel": "周日",
-      "dotColor": "success"
-    }
-  ]
+    "knowledgeMaps": [
+      {
+        "title": "能力地图",
+        "path": "20-能力领域/能力地图.md"
+      },
+      {
+        "title": "知识资源索引",
+        "path": "30-知识资源/知识库索引.md"
+      },
+      {
+        "title": "运维部署知识地图",
+        "path": "20-能力领域/运维部署知识地图.md"
+      }
+    ],
+    "reviews": [
+      {
+        "title": "工作周报汇总",
+        "path": "40-输入输出/40-日常记录/工作日志/工作周报汇总.md"
+      },
+      {
+        "title": "知识沉淀流程",
+        "path": "90-系统管理/20-模板规范/知识沉淀流程.md"
+      },
+      {
+        "title": "收件箱清理规则",
+        "path": "90-系统管理/20-模板规范/收件箱清理规则.md"
+      }
+    ],
+    "quickLinks": [
+      {
+        "title": "项目执行",
+        "path": "10-项目执行"
+      },
+      {
+        "title": "能力领域",
+        "path": "20-能力领域"
+      },
+      {
+        "title": "知识资源",
+        "path": "30-知识资源"
+      },
+      {
+        "title": "输入输出",
+        "path": "40-输入输出"
+      },
+      {
+        "title": "系统管理",
+        "path": "90-系统管理"
+      }
+    ]
+  }
 }

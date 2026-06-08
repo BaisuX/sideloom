@@ -8,6 +8,12 @@ Sideloom 每次正式 Release 包含三部分独立产物，上传到 Gitee + Gi
 - **移动端**：Display 构建产物目录（HBuilderX 打开此目录打包 APK，或部署为 PWA）
 - **Core 二进制**：按平台独立分发，非 zip 打包
 
+## 当前小版本
+
+- **Plugin**：`v1.1.0`
+- **本次范围**：Obsidian Plugin 本地体验、知识库首页、PARA 演示仓库、待办二层子任务和关联文档短标签。
+- **Display/Core**：本次未变更协议和运行时能力；Display 子任务展示与回写仍在后续路线中。
+
 ## 产物清单
 
 | # | 产物 | 来源 | 说明 |
@@ -44,7 +50,7 @@ cd core && npm run build:bin
 
 ```bash
 # 在项目根目录执行
-RELEASE=v1.0.0
+RELEASE=v1.1.0
 mkdir -p release-assets
 
 # 插件 zip
@@ -62,11 +68,11 @@ cp core/dist-bin/sideloom-core-* release-assets/
 ### 2. 上传到 Release 页
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1.0
+git push origin v1.1.0
 
 # Gitee Release 页上传 release-assets/ 中所有文件：
-#   - sideloom-plugin-v1.0.0.zip
+#   - sideloom-plugin-v1.1.0.zip
 #   - sideloom-core-windows-x64.exe
 #   - sideloom-core-linux-x64
 #   - sideloom-core-macos-x64
@@ -75,7 +81,7 @@ git push origin v1.0.0
 # display/dist/ 已纳入 Git，随源码 tag 一起发布，无需单独上传
 
 # GitHub Release 页同上传
-git push github v1.0.0
+git push github v1.1.0
 ```
 
 ### 3. 用户下载后如何使用

@@ -128,13 +128,13 @@
 
 /* ---- Add Task ---- */
 .sideloom-dashboard .sl-add-task {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(140px, 220px) 56px 122px auto;
   gap: 6px;
   margin-bottom: 14px;
 }
 
 .sideloom-dashboard .sl-add-task input[type="text"] {
-  flex: 1;
   min-width: 0;
   background: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
@@ -149,6 +149,10 @@
 
 .sideloom-dashboard .sl-add-task input[type="text"]:focus {
   border-color: var(--interactive-accent);
+}
+
+.sideloom-dashboard #sl-task-ref-select {
+  min-width: 0;
 }
 
 .sideloom-dashboard .sl-add-task input[type="date"] {
@@ -325,14 +329,14 @@
 
 .sideloom-dashboard .sl-task-item {
   display: grid;
-  grid-template-columns: 16px 18px 1fr 84px 36px 24px 24px 24px;
-  align-items: center;
+  grid-template-columns: 16px 18px 1fr 84px 36px 24px 24px 24px 24px;
+  align-items: start;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 10px 12px;
   border-radius: var(--radius-s);
   background: var(--background-primary);
   transition: background 0.2s;
-  cursor: pointer;
+  cursor: default;
   font-size: 13px;
   line-height: 1.5;
 }
@@ -354,13 +358,14 @@
   color: transparent;
 }
 
-.sideloom-dashboard .sl-task-item.done .sl-task-checkbox {
+.sideloom-dashboard .sl-task-item.done > .sl-task-checkbox,
+.sideloom-dashboard .sl-subtask-item.done > .sl-task-checkbox {
   background: var(--color-green);
   border-color: var(--color-green);
   color: var(--background-primary);
 }
 
-.sideloom-dashboard .sl-task-item.done .sl-task-label {
+.sideloom-dashboard .sl-task-item.done > .sl-task-label .sl-task-label-text {
   text-decoration: line-through;
   color: var(--text-faint);
 }
@@ -371,10 +376,57 @@
 }
 
 .sideloom-dashboard .sl-task-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
   transition: color 0.2s;
   color: var(--text-normal);
   min-width: 0;
+  overflow: visible;
+}
+
+.sideloom-dashboard .sl-task-label-text {
+  cursor: pointer;
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sideloom-dashboard .sl-task-label-text:hover,
+.sideloom-dashboard .sl-task-label-text:focus-visible {
+  color: var(--interactive-accent);
+}
+
+.sideloom-dashboard .sl-task-label-text:focus-visible {
+  border-radius: var(--radius-s);
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.sideloom-dashboard .sl-task-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.sideloom-dashboard .sl-task-ref {
+  background: color-mix(in srgb, var(--interactive-accent) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--interactive-accent) 22%, transparent);
+  border-radius: 999px;
+  color: var(--text-muted);
+  cursor: pointer;
+  flex: 0 1 min(180px, 100%);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.5;
+  max-width: 180px;
+  overflow: hidden;
+  padding: 1px 7px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -385,6 +437,7 @@
   color: var(--text-faint);
   text-align: right;
   white-space: nowrap;
+  padding-top: 2px;
 }
 
 .sideloom-dashboard .sl-task-priority {
@@ -396,6 +449,7 @@
   letter-spacing: 0.02em;
   line-height: 1.6;
   text-align: center;
+  margin-top: 1px;
 }
 
 .sideloom-dashboard .sl-task-priority.high   { background: color-mix(in srgb, var(--color-red) 20%, transparent); color: var(--color-red); }
@@ -404,6 +458,7 @@
 
 .sideloom-dashboard .sl-task-edit,
 .sideloom-dashboard .sl-task-archive,
+.sideloom-dashboard .sl-task-subtask,
 .sideloom-dashboard .sl-task-delete {
   font-size: 12px;
   color: var(--text-faint);
@@ -417,15 +472,271 @@
 
 .sideloom-dashboard .sl-task-item:hover .sl-task-edit,
 .sideloom-dashboard .sl-task-item:hover .sl-task-archive,
+.sideloom-dashboard .sl-task-item:hover .sl-task-subtask,
 .sideloom-dashboard .sl-task-item:hover .sl-task-delete { opacity: 1; }
 
 .sideloom-dashboard .sl-task-edit:hover,
+.sideloom-dashboard .sl-task-subtask:hover,
 .sideloom-dashboard .sl-task-archive:hover { color: var(--interactive-accent); }
 .sideloom-dashboard .sl-task-delete:hover { color: var(--color-red); }
 
 .sideloom-dashboard .sl-task-archive.sl-hidden {
   visibility: hidden;
   pointer-events: none;
+}
+
+/* ---- Knowledge Dashboard ---- */
+.sideloom-dashboard .sl-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.sideloom-dashboard .sl-metric {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: 10px;
+  min-width: 0;
+}
+
+.sideloom-dashboard .sl-metric-btn {
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.sideloom-dashboard .sl-metric-btn:hover,
+.sideloom-dashboard .sl-metric-btn:focus-visible {
+  background: var(--background-modifier-hover);
+  border-color: var(--interactive-accent);
+  outline: none;
+}
+
+.sideloom-dashboard .sl-metric strong {
+  display: block;
+  font-family: var(--font-monospace), monospace;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--text-normal);
+  margin-bottom: 4px;
+}
+
+.sideloom-dashboard .sl-metric span {
+  display: block;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.sideloom-dashboard .sl-metric.warn strong {
+  color: var(--color-orange);
+}
+
+.sideloom-dashboard .sl-link-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sideloom-dashboard .sl-link-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+}
+
+.sideloom-dashboard .sl-link-row:hover {
+  background: var(--background-modifier-hover);
+  border-color: color-mix(in srgb, var(--interactive-accent) 45%, var(--background-modifier-border));
+}
+
+.sideloom-dashboard .sl-link-row span,
+.sideloom-dashboard .sl-link-row strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sideloom-dashboard .sl-task-ref:hover,
+.sideloom-dashboard .sl-task-ref:focus-visible {
+  border-color: var(--interactive-accent);
+  color: var(--interactive-accent);
+  outline: none;
+}
+
+.sideloom-dashboard .sl-subtask-list {
+  grid-column: 3 / -1;
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 2px 0 0;
+}
+
+.sideloom-dashboard .sl-subtask-item {
+  display: grid;
+  grid-template-columns: 18px 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.sideloom-dashboard .sl-subtask-line {
+  border-left: 1px solid var(--background-modifier-border);
+  border-bottom: 1px solid var(--background-modifier-border);
+  height: 14px;
+  width: 12px;
+  align-self: start;
+}
+
+.sideloom-dashboard .sl-subtask-checkbox {
+  height: 16px;
+  width: 16px;
+}
+
+.sideloom-dashboard .sl-subtask-item.done .sl-task-label-text {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+
+.sideloom-dashboard .sl-subtask-label {
+  color: var(--text-muted);
+}
+
+.sideloom-dashboard .sl-link-row small {
+  color: var(--text-faint);
+  font-family: var(--font-monospace), monospace;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.sideloom-dashboard .sl-link-row.warn small,
+.sideloom-dashboard .sl-link-row.missing small {
+  color: var(--color-orange);
+}
+
+.sideloom-dashboard .sl-current-file {
+  margin-top: 8px;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.sideloom-dashboard .sl-empty-hint {
+  color: var(--text-faint);
+  font-size: 13px;
+  padding: 10px 0;
+  line-height: 1.5;
+}
+
+.sideloom-dashboard .sl-mini-btn {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 3px 8px;
+  transition: border-color 0.2s, color 0.2s;
+}
+
+.sideloom-dashboard .sl-mini-btn:hover:not(:disabled) {
+  color: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+}
+
+.sideloom-dashboard .sl-mini-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.sl-dashboard-link-section {
+  border-top: 1px solid var(--background-modifier-border);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+
+.sl-dashboard-link-title {
+  color: var(--text-normal);
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.sl-dashboard-link-desc,
+.sl-dashboard-link-empty {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+
+.sl-dashboard-link-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 0.7fr) minmax(160px, 1.3fr) repeat(5, auto);
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.sl-dashboard-link-input {
+  min-width: 0;
+  width: 100%;
+}
+
+.sl-dashboard-link-path {
+  font-family: var(--font-monospace), monospace;
+  font-size: 12px;
+}
+
+.sl-dashboard-link-btn {
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+
+.sl-dashboard-link-btn:hover:not(:disabled) {
+  border-color: var(--interactive-accent);
+  color: var(--interactive-accent);
+}
+
+.sl-dashboard-link-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.sl-dashboard-link-btn.is-warning:hover:not(:disabled) {
+  border-color: var(--color-red);
+  color: var(--color-red);
+}
+
+.sl-dashboard-link-actions {
+  margin-top: 4px;
+}
+
+@media (max-width: 700px) {
+  .sl-dashboard-link-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ---- Drag Handle ---- */
@@ -684,7 +995,9 @@ gap: 6px;
   .sideloom-dashboard .sl-col-span-3 { grid-column: span 1; }
   .sideloom-dashboard .sl-clock { font-size: 32px; }
   .sideloom-dashboard .sl-clock-seconds { font-size: 18px; }
-  .sideloom-dashboard .sl-add-task { flex-wrap: wrap; }
+  .sideloom-dashboard .sl-add-task { grid-template-columns: 1fr 1fr; }
+  .sideloom-dashboard .sl-add-task input[type="text"] { grid-column: 1 / -1; }
+  .sideloom-dashboard .sl-add-task button { grid-column: 1 / -1; }
 }
 
 /* ---- Confirm Delete Modal ---- */

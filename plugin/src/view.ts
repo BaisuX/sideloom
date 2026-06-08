@@ -1,8 +1,10 @@
-import { ItemView, WorkspaceLeaf, Modal, Notice, Setting, FuzzySuggestModal, App } from "obsidian";
+import { ItemView, WorkspaceLeaf, Modal, Notice, Setting, FuzzySuggestModal, App, TFolder } from "obsidian";
 import QRCode from "qrcode";
 import * as os from "os";
 import SideloomPlugin from "./main";
 import { QuickActionConfig, resolveFileName } from "./settings";
+import { collectDashboardData, DashboardFileItem, LinkState } from "./dashboard-data";
+import type { DashboardSection } from "./dashboard-config";
 
 export const VIEW_TYPE_SIDELOOM = "sideloom-dashboard-view";
 const MAIN_TASKS_FILE_NAME = "sideloom-tasks.md";
@@ -40,21 +42,22 @@ interface TaskItem {
   due: string;
   done: boolean;
   completedAt: string;
+  children: TaskItem[];
 }
 
 type FilterKey = "all" | "undone" | "today" | "tomorrow" | "week";
 type SortKey = "default" | "priority" | "due";
 
 const DEFAULT_TASKS: TaskItem[] = [
-  { id: "t1", label: "完成 Sideloom 插件原型设计", priority: "high", due: "2026-05-31", done: false, completedAt: "" },
-  { id: "t2", label: "Review 技术方案文档", priority: "high", due: "2026-05-28", done: true, completedAt: "2026-05-28" },
-  { id: "t3", label: "同步本周任务到手机端", priority: "medium", due: "2026-06-01", done: false, completedAt: "" },
-  { id: "t4", label: "整理灵感笔记分类标签", priority: "low", due: "2026-06-03", done: false, completedAt: "" },
+  { id: "t1", label: "完成 Sideloom 插件原型设计", priority: "high", due: "2026-05-31", done: false, completedAt: "", children: [] },
+  { id: "t2", label: "Review 技术方案文档", priority: "high", due: "2026-05-28", done: true, completedAt: "2026-05-28", children: [] },
+  { id: "t3", label: "同步本周任务到手机端", priority: "medium", due: "2026-06-01", done: false, completedAt: "", children: [] },
+  { id: "t4", label: "整理灵感笔记分类标签", priority: "low", due: "2026-06-03", done: false, completedAt: "", children: [] },
 ];
 
 let taskIdCounter = 10;
 
-const TASK_LINE_RE = /^- \[(.)\] (.+?)( \| priority:(high|medium|low))?( \| due:(\d{4}-\d{2}-\d{2}))?( \| completed:(\d{4}-\d{2}-\d{2}))?\s*$/;
+const TASK_LINE_RE = /^(\s*)- \[(.)\] (.+?)( \| priority:(high|medium|low))?( \| due:(\d{4}-\d{2}-\d{2}))?( \| completed:(\d{4}-\d{2}-\d{2}))?\s*$/;
 
 export class DashboardView extends ItemView {
   private plugin: SideloomPlugin;
@@ -207,24 +210,28 @@ this.updateTime();
 
   // ---- Markdown Task Persistence ----
 
-  private taskToMarkdown(t: TaskItem): string {
+  private taskToMarkdown(t: TaskItem, indent = ""): string {
     const check = t.done ? "x" : " ";
     const meta = [`priority:${t.priority}`];
     if (t.due) meta.push(`due:${t.due}`);
     if (t.done && t.completedAt) meta.push(`completed:${t.completedAt}`);
-    return `- [${check}] ${t.label} | ${meta.join(" | ")}`;
+    return `${indent}- [${check}] ${t.label} | ${meta.join(" | ")}`;
   }
 
-  private parseTaskLine(line: string, index: number): TaskItem | null {
+  private parseTaskLine(line: string, id: string): { task: TaskItem; isChild: boolean } | null {
     const m = line.match(TASK_LINE_RE);
     if (!m) return null;
     return {
-      id: `t${index}`,
-      done: m[1] === "x",
-      label: m[2].trim(),
-      priority: (m[4] as TaskItem["priority"]) || "medium",
-      due: m[6] || "",
-      completedAt: m[8] || "",
+      isChild: m[1].length > 0,
+      task: {
+        id,
+        done: m[2] === "x",
+        label: m[3].trim(),
+        priority: (m[5] as TaskItem["priority"]) || "medium",
+        due: m[7] || "",
+        completedAt: m[9] || "",
+        children: [],
+      },
     };
   }
 
@@ -233,9 +240,20 @@ this.updateTime();
       const raw = await this.app.vault.adapter.read(this.currentFile);
       const lines = raw.split("\n");
       const parsed: TaskItem[] = [];
+      let currentParent: TaskItem | null = null;
       for (const line of lines) {
-        const task = this.parseTaskLine(line, parsed.length + 1);
-        if (task) parsed.push(task);
+        const parentId = `t${parsed.length + 1}`;
+        const childId = currentParent
+          ? `${currentParent.id}-${currentParent.children.length + 1}`
+          : parentId;
+        const parsedLine = this.parseTaskLine(line, line.match(/^\s+/) ? childId : parentId);
+        if (!parsedLine) continue;
+        if (parsedLine.isChild && currentParent) {
+          currentParent.children.push(parsedLine.task);
+        } else {
+          parsed.push(parsedLine.task);
+          currentParent = parsedLine.task;
+        }
       }
       if (parsed.length > 0) {
         this.tasks = parsed;
@@ -261,6 +279,9 @@ this.updateTime();
     const lines = ["# Sideloom 待办清单", ""];
     for (const t of this.tasks) {
       lines.push(this.taskToMarkdown(t));
+      for (const child of t.children) {
+        lines.push(this.taskToMarkdown(child, "  "));
+      }
     }
     await this.ensureFolder(this.plugin.settings.taskOutputFolder);
     await this.app.vault.adapter.write(this.currentFile, lines.join("\n") + "\n");
@@ -272,7 +293,9 @@ this.updateTime();
       console.log("[Sideloom] View: pushToCore 跳过，WS 未连接");
       return;
     }
-    const content = this.tasks.map((t) => this.taskToMarkdown(t)).join("\n");
+    const content = this.tasks
+      .flatMap((t) => [this.taskToMarkdown(t), ...t.children.map((child) => this.taskToMarkdown(child, "  "))])
+      .join("\n");
     this.plugin.sendKanbanSync(this.fileName(this.currentFile), content, targetDisplayId);
   }
 
@@ -359,6 +382,9 @@ this.updateTime();
 
     for (const t of tasks) {
       archiveLines.push(this.taskToMarkdown(t));
+      for (const child of t.children) {
+        archiveLines.push(this.taskToMarkdown(child, "  "));
+      }
     }
 
     await this.app.vault.adapter.write(archivePath, archiveLines.join("\n") + "\n");
@@ -444,6 +470,7 @@ this.updateTime();
     const counts = this.getFilterCounts();
     const sortLabel: Record<SortKey, string> = { default: "默认", priority: "优先级", due: "截止日期" };
     const syncMode = this.plugin.settings.syncMode;
+    const dashboardCards = this.renderDashboardCards();
 
     return `
       <div class="sl-grid">
@@ -509,6 +536,10 @@ this.updateTime();
 
           <div class="sl-add-task">
             <input type="text" id="sl-task-input" placeholder="输入待办事项…" maxlength="120" />
+            <select id="sl-task-ref-select" title="关联文档">
+              <option value="">关联文档</option>
+              ${this.buildTaskRefOptions()}
+            </select>
             <select id="sl-task-priority-select">
               <option value="medium">中</option>
               <option value="high">高</option>
@@ -532,8 +563,97 @@ this.updateTime();
             ${this.renderTaskItems()}
           </ul>
         </div>
+
+        ${dashboardCards}
       </div>
     `;
+  }
+
+  private dashboardSectionEnabled(section: DashboardSection): boolean {
+    const dashboard = this.plugin.settings.dashboard;
+    return !!dashboard?.enabled && dashboard.sections.includes(section);
+  }
+
+  private renderDashboardCards(): string {
+    const dashboard = this.plugin.settings.dashboard;
+    if (!dashboard?.enabled) return "";
+    const data = collectDashboardData(this.app, dashboard);
+    const cards: string[] = [];
+
+    if (this.dashboardSectionEnabled("inbox")) {
+      cards.push(this.renderInboxCard(data.inbox));
+    }
+    if (this.dashboardSectionEnabled("knowledgeMaps")) {
+      cards.push(this.renderLinkCard("知识地图", "Knowledge", data.knowledgeMaps));
+    }
+    if (this.dashboardSectionEnabled("reviews")) {
+      cards.push(this.renderLinkCard("复盘维护", "Review", data.reviews));
+    }
+    if (this.dashboardSectionEnabled("quickLinks")) {
+      cards.push(this.renderLinkCard("常用入口", "Links", data.quickLinks, "sl-col-span-3"));
+    }
+
+    return cards.join("");
+  }
+
+  private renderInboxCard(inbox: ReturnType<typeof collectDashboardData>["inbox"]): string {
+    const items = inbox.items.length > 0
+      ? inbox.items.map((item) => this.renderFileRow(item, item.ageDays >= this.plugin.settings.dashboard.inbox.staleDays)).join("")
+      : `<div class="sl-empty-hint">${
+          !inbox.configured
+            ? "未配置收件箱目录，可在设置中指定"
+            : inbox.exists
+              ? "收件箱很干净"
+              : `收件箱目录不存在：${this.escapeHtml(inbox.folder)}`
+        }</div>`;
+    return `
+      <div class="sl-card">
+        <div class="sl-card-header">
+          <span class="sl-card-title">收件箱</span>
+          <span class="sl-card-badge">${inbox.stale}/${inbox.total}</span>
+        </div>
+        <div class="sl-metric-grid">
+          <div class="sl-metric"><strong>${inbox.total}</strong><span>待整理</span></div>
+          <div class="sl-metric${inbox.stale > 0 ? " warn" : ""}"><strong>${inbox.stale}</strong><span>已超期</span></div>
+        </div>
+        <div class="sl-link-list">${items}</div>
+      </div>
+    `;
+  }
+
+  private renderLinkCard(title: string, badge: string, links: LinkState[], cls = ""): string {
+    const items = links.length > 0
+      ? links.map((link) => `
+        <button class="sl-link-row${link.exists ? "" : " missing"}" data-open-path="${this.escapeHtml(link.path)}" title="${this.escapeHtml(link.path)}">
+          <span>${this.escapeHtml(link.title)}</span>
+          <small>${link.exists ? (link.isFolder ? "目录" : "文档") : "未找到"}</small>
+        </button>
+      `).join("")
+      : `<div class="sl-empty-hint">暂无配置入口</div>`;
+    return `
+      <div class="sl-card ${cls}">
+        <div class="sl-card-header">
+          <span class="sl-card-title">${this.escapeHtml(title)}</span>
+          <span class="sl-card-badge">${this.escapeHtml(badge)}</span>
+        </div>
+        <div class="sl-link-list">${items}</div>
+      </div>
+    `;
+  }
+
+  private renderFileRow(item: DashboardFileItem, warn = false): string {
+    return `
+      <button class="sl-link-row${warn ? " warn" : ""}" data-open-path="${this.escapeHtml(item.path)}" title="${this.escapeHtml(item.path)}">
+        <span>${this.escapeHtml(item.title)}</span>
+        <small>${this.formatRelativeDays(item.ageDays)}</small>
+      </button>
+    `;
+  }
+
+  private formatRelativeDays(days: number): string {
+    if (days <= 0) return "今天";
+    if (days === 1) return "昨天";
+    return `${days} 天前`;
   }
 
   private buildFileOptions(): string {
@@ -551,26 +671,91 @@ this.updateTime();
       .join("");
   }
 
+  private buildTaskRefOptions(): string {
+    return this.app.vault.getFiles()
+      .filter((f) => f.extension === "md")
+      .filter((f) => !f.path.includes(".obsidian/"))
+      .sort((a, b) => a.path.localeCompare(b.path, "zh-CN"))
+      .map((f) => {
+        const path = f.path.replace(/\.md$/i, "");
+        return `<option value="${this.escapeHtml(path)}">${this.escapeHtml(f.basename)}</option>`;
+      })
+      .join("");
+  }
+
   private renderTaskItems(): string {
     const filtered = this.getFilteredTasks();
     if (filtered.length === 0) {
       return '<li class="sl-task-empty">暂无待办事项</li>';
     }
     return filtered
-      .map(
-        (t) => `
+      .map((t) => {
+        const display = this.getTaskDisplay(t.label);
+        return `
         <li class="sl-task-item${t.done ? " done" : ""}" data-id="${t.id}" tabindex="0" role="listitem" aria-label="${this.escapeHtml(t.label)}" draggable="true">
           <span class="sl-task-drag-handle" aria-hidden="true">⠿</span>
-          <span class="sl-task-checkbox">✓</span>
-          <span class="sl-task-label">${this.escapeHtml(t.label)}</span>
+          <span class="sl-task-checkbox" data-toggle-task="${this.escapeHtml(t.id)}" role="checkbox" aria-checked="${t.done}" tabindex="0">✓</span>
+          <span class="sl-task-label">
+            <span class="sl-task-label-text" data-toggle-task="${this.escapeHtml(t.id)}" role="button" tabindex="0">${this.escapeHtml(display.text)}</span>
+            ${this.renderTaskRefs(display.refs)}
+          </span>
           <span class="sl-task-due">${t.due}</span>
           <span class="sl-task-priority ${t.priority}">${this.priorityLabel(t.priority)}</span>
           <span class="sl-task-archive${t.done ? "" : " sl-hidden"}" data-archive="${t.id}" title="归档">📦</span>
           <span class="sl-task-edit" data-edit="${t.id}" title="编辑">✎</span>
+          <span class="sl-task-subtask" data-add-subtask="${t.id}" title="新增子任务">＋</span>
           <span class="sl-task-delete" data-delete="${t.id}" title="删除">✕</span>
-        </li>`
-      )
+          ${this.renderSubtaskItems(t)}
+        </li>`;
+      })
       .join("");
+  }
+
+  private renderSubtaskItems(task: TaskItem): string {
+    if (task.children.length === 0) return "";
+    return `
+      <ul class="sl-subtask-list" aria-label="子任务">
+        ${task.children.map((child) => {
+          const display = this.getTaskDisplay(child.label);
+          return `
+            <li class="sl-subtask-item${child.done ? " done" : ""}" data-id="${this.escapeHtml(child.id)}">
+              <span class="sl-subtask-line"></span>
+              <span class="sl-task-checkbox sl-subtask-checkbox" data-toggle-task="${this.escapeHtml(child.id)}" role="checkbox" aria-checked="${child.done}" tabindex="0">✓</span>
+              <span class="sl-task-label sl-subtask-label">
+                <span class="sl-task-label-text" data-toggle-task="${this.escapeHtml(child.id)}" role="button" tabindex="0">${this.escapeHtml(display.text)}</span>
+                ${this.renderTaskRefs(display.refs)}
+              </span>
+            </li>
+          `;
+        }).join("")}
+      </ul>
+    `;
+  }
+
+  private getTaskDisplay(label: string): { text: string; refs: { title: string; path: string }[] } {
+    const refs: { title: string; path: string }[] = [];
+    const text = label
+      .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_match, rawPath: string, alias?: string) => {
+        const path = rawPath.trim();
+        const title = (alias || path.split("/").pop() || path).replace(/\.md$/i, "").trim();
+        refs.push({ title, path });
+        return "";
+      })
+      .replace(/\s{2,}/g, " ")
+      .trim();
+    return {
+      text: text || label,
+      refs,
+    };
+  }
+
+  private renderTaskRefs(refs: { title: string; path: string }[]): string {
+    if (refs.length === 0) return "";
+    return `
+      <span class="sl-task-refs">
+        ${refs.map((ref) => `<button class="sl-task-ref" data-open-path="${this.escapeHtml(ref.path)}" title="${this.escapeHtml(ref.path)}">${this.escapeHtml(ref.title)}</button>`).join("")}
+      </span>
+    `;
   }
 
   // ---- Render ----
@@ -603,15 +788,34 @@ this.updateTime();
 
   private async addTask(label: string, priority: TaskItem["priority"], due: string) {
     const id = `t${taskIdCounter++}`;
-    this.tasks.push({ id, label, priority, due, done: false, completedAt: "" });
+    this.tasks.push({ id, label, priority, due, done: false, completedAt: "", children: [] });
     await this.saveTasksToFile();
     this.refreshTaskList();
     const input = this.contentEl.querySelector("#sl-task-input") as HTMLInputElement;
     if (input) input.value = "";
   }
 
+  private async addSubtask(parentId: string, label: string) {
+    const parent = this.tasks.find((t) => t.id === parentId);
+    const trimmed = label.trim();
+    if (!parent || !trimmed) return;
+    const id = `${parent.id}-${parent.children.length + 1}`;
+    parent.children.push({
+      id,
+      label: trimmed,
+      priority: "medium",
+      due: "",
+      done: false,
+      completedAt: "",
+      children: [],
+    });
+    await this.saveTasksToFile();
+    this.refreshTaskList();
+  }
+
   private async toggleTask(id: string) {
-    const task = this.tasks.find((t) => t.id === id);
+    const found = this.findTaskById(id);
+    const task = found?.task;
     if (task) {
       task.done = !task.done;
       if (task.done) {
@@ -623,6 +827,15 @@ this.updateTime();
       if (task.done) await this.archiveOldTasks();
       this.refreshTaskList();
     }
+  }
+
+  private findTaskById(id: string): { task: TaskItem; parent: TaskItem | null } | null {
+    for (const task of this.tasks) {
+      if (task.id === id) return { task, parent: null };
+      const child = task.children.find((item) => item.id === id);
+      if (child) return { task: child, parent: task };
+    }
+    return null;
   }
 
   private async deleteTask(id: string) {
@@ -806,6 +1019,48 @@ this.updateTime();
     await this.app.workspace.openLinkText(fileName, "", false);
   }
 
+  private async openDashboardPath(path: string) {
+    if (!path) return;
+    const resolvedPath = this.resolveOpenPath(path);
+    const node = this.app.vault.getAbstractFileByPath(resolvedPath);
+    if (!node) {
+      new Notice(`Sideloom: 未找到「${path}」`);
+      return;
+    }
+    if (node instanceof TFolder) {
+      const entry = this.findFolderEntry(node.path);
+      if (!entry) {
+        new Notice(`Sideloom: 目录「${path}」暂无 Markdown 文件`);
+        return;
+      }
+      await this.app.workspace.openLinkText(entry, "", false);
+      return;
+    }
+    await this.app.workspace.openLinkText(resolvedPath, "", false);
+  }
+
+  private resolveOpenPath(path: string): string {
+    if (this.app.vault.getAbstractFileByPath(path)) return path;
+    if (!path.endsWith(".md") && this.app.vault.getAbstractFileByPath(`${path}.md`)) {
+      return `${path}.md`;
+    }
+    return path;
+  }
+
+  private findFolderEntry(folder: string): string | null {
+    const candidates = ["README.md", "readme.md", "index.md", "Index.md", "目录.md"];
+    for (const name of candidates) {
+      const path = folder ? `${folder}/${name}` : name;
+      if (this.app.vault.getAbstractFileByPath(path)) return path;
+    }
+    const prefix = folder ? `${folder}/` : "";
+    const recent = this.app.vault.getFiles()
+      .filter((file) => file.extension === "md")
+      .filter((file) => file.path.startsWith(prefix))
+      .sort((a, b) => b.stat.mtime - a.stat.mtime)[0];
+    return recent?.path || null;
+  }
+
   // ---- Listeners ----
 
   private attachListeners() {
@@ -813,13 +1068,17 @@ this.updateTime();
 
     const taskInput = this.contentEl.querySelector("#sl-task-input") as HTMLInputElement;
     const addBtn = this.contentEl.querySelector("#sl-add-task-btn");
+    const taskRefSelect = this.contentEl.querySelector("#sl-task-ref-select") as HTMLSelectElement;
     const prioritySelect = this.contentEl.querySelector("#sl-task-priority-select") as HTMLSelectElement;
     const dueInput = this.contentEl.querySelector("#sl-task-due") as HTMLInputElement;
 
     const handleAdd = () => {
       const label = taskInput?.value.trim();
       if (label) {
-        this.addTask(label, (prioritySelect?.value ?? "medium") as TaskItem["priority"], dueInput?.value ?? "");
+        const refPath = taskRefSelect?.value;
+        const fullLabel = refPath ? `${label} [[${refPath}]]` : label;
+        this.addTask(fullLabel, (prioritySelect?.value ?? "medium") as TaskItem["priority"], dueInput?.value ?? "");
+        if (taskRefSelect) taskRefSelect.value = "";
       }
     };
 
@@ -865,6 +1124,26 @@ this.updateTime();
       if (btn) btn.textContent = `排序: ${sortLabel[this.activeSort]} ↕`;
     });
 
+    this.contentEl.querySelectorAll("[data-summary-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const filter = (btn as HTMLElement).dataset.summaryFilter as FilterKey;
+        this.activeFilter = filter;
+        this.contentEl.querySelectorAll(".sl-filter-btn").forEach((b) => {
+          const filterBtn = b as HTMLElement;
+          filterBtn.classList.toggle("active", filterBtn.dataset.filter === filter);
+        });
+        this.refreshTaskList();
+      });
+    });
+
+    this.contentEl.querySelectorAll("[data-open-path]:not(.sl-task-ref)").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if ((btn as HTMLButtonElement).disabled) return;
+        const path = (btn as HTMLElement).dataset.openPath;
+        if (path) await this.openDashboardPath(path);
+      });
+    });
+
     this.contentEl.querySelectorAll(".sl-filter-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const filter = (btn as HTMLElement).dataset.filter as FilterKey;
@@ -891,6 +1170,15 @@ this.updateTime();
       });
     });
 
+    this.contentEl.querySelectorAll("[data-action]:not(.sl-action-btn)").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const action = (btn as HTMLElement).dataset.action;
+        switch (action) {
+          case "daily-note": await this.openDailyNote(); break;
+        }
+      });
+    });
+
     this.contentEl.querySelectorAll(".sl-card").forEach((card) => {
       (card as HTMLElement).addEventListener("mousemove", function (this: HTMLElement, e: MouseEvent) {
         const rect = this.getBoundingClientRect();
@@ -908,17 +1196,6 @@ this.updateTime();
 
     this.contentEl.querySelectorAll(".sl-task-item").forEach((item) => {
       const el = item as HTMLElement;
-      
-      el.addEventListener("click", (e) => {
-        const target = e.target as HTMLElement;
-        if (target.closest(".sl-task-delete") || target.closest(".sl-task-edit") || target.closest(".sl-task-archive") || target.closest(".sl-edit-priority") || target.closest(".sl-edit-due") || target.closest(".sl-edit-save") || target.closest(".sl-edit-cancel") || target.closest(".sl-edit-input")) return;
-        if (target.closest(".sl-task-drag-handle")) return;
-        const id = el.dataset.id;
-        if (id) {
-          el.classList.toggle("done");
-          this.toggleTask(id);
-        }
-      });
 
       el.addEventListener("dragstart", (e) => {
         draggedId = el.dataset.id || null;
@@ -957,14 +1234,34 @@ this.updateTime();
       el.addEventListener("keydown", (e: KeyboardEvent) => {
         const id = el.dataset.id;
         if (!id) return;
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          el.classList.toggle("done");
-          this.toggleTask(id);
-        } else if (e.key === "Delete" || e.key === "Backspace") {
+        if (e.key === "Delete" || e.key === "Backspace") {
           e.preventDefault();
           new ConfirmDeleteModal(this.app, () => this.deleteTask(id)).open();
         }
+      });
+    });
+
+    this.contentEl.querySelectorAll("[data-toggle-task]").forEach((checkbox) => {
+      const toggle = async (e: Event) => {
+        e.stopPropagation();
+        const id = (checkbox as HTMLElement).dataset.toggleTask;
+        if (id) await this.toggleTask(id);
+      };
+      checkbox.addEventListener("click", toggle);
+      checkbox.addEventListener("keydown", (e: Event) => {
+        const ke = e as KeyboardEvent;
+        if (ke.key === "Enter" || ke.key === " ") {
+          e.preventDefault();
+          toggle(e);
+        }
+      });
+    });
+
+    this.contentEl.querySelectorAll(".sl-task-ref").forEach((ref) => {
+      ref.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const path = (ref as HTMLElement).dataset.openPath;
+        if (path) await this.openDashboardPath(path);
       });
     });
 
@@ -973,6 +1270,14 @@ this.updateTime();
         e.stopPropagation();
         const id = (edit as HTMLElement).dataset.edit;
         if (id) this.startEditTask(id);
+      });
+    });
+
+    this.contentEl.querySelectorAll(".sl-task-subtask").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const id = (btn as HTMLElement).dataset.addSubtask;
+        if (id) new NewSubtaskModal(this.app, (label) => this.addSubtask(id, label)).open();
       });
     });
 
@@ -1112,6 +1417,52 @@ class NewListModal extends Modal {
           .setCta()
           .onClick(() => {
             this.onSubmit(name);
+            this.close();
+          })
+      );
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
+class NewSubtaskModal extends Modal {
+  private onSubmit: (label: string) => void;
+
+  constructor(app: App, onSubmit: (label: string) => void) {
+    super(app);
+    this.onSubmit = onSubmit;
+  }
+
+  onOpen() {
+    const { contentEl } = this;
+    contentEl.createEl("h3", { text: "新增子任务" });
+
+    let label = "";
+    new Setting(contentEl)
+      .setName("子任务")
+      .addText((text) => {
+        text.setPlaceholder("输入子任务内容")
+          .onChange((value) => { label = value; });
+        text.inputEl.addEventListener("keydown", (e: KeyboardEvent) => {
+          if (e.key === "Enter") {
+            this.onSubmit(label);
+            this.close();
+          }
+        });
+        if (window.matchMedia("(min-width: 769px)").matches) {
+          setTimeout(() => text.inputEl.focus(), 10);
+        }
+      });
+
+    new Setting(contentEl)
+      .addButton((btn) => btn.setButtonText("取消").onClick(() => this.close()))
+      .addButton((btn) =>
+        btn.setButtonText("添加")
+          .setCta()
+          .onClick(() => {
+            this.onSubmit(label);
             this.close();
           })
       );

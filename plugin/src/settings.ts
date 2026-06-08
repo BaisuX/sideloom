@@ -1,5 +1,12 @@
 import { PluginSettingTab, Setting, FuzzySuggestModal, App } from "obsidian";
 import type SideloomPlugin from "./main";
+import {
+  DEFAULT_DASHBOARD_SETTINGS,
+  DashboardLink,
+  DashboardSection,
+  DashboardSettings,
+  PARA_DASHBOARD_PRESET,
+} from "./dashboard-config";
 
 export interface QuickActionConfig {
   templateFile: string;
@@ -25,6 +32,7 @@ export interface SideloomSettings {
   coreUrl: string;
   coreToken: string;
   displayUrl: string;
+  dashboard: DashboardSettings;
 }
 
 export const DEFAULT_SETTINGS: SideloomSettings = {
@@ -55,6 +63,7 @@ export const DEFAULT_SETTINGS: SideloomSettings = {
   coreUrl: "ws://localhost:30001/ws",
   coreToken: "",
   displayUrl: "http://localhost:30002",
+  dashboard: DEFAULT_DASHBOARD_SETTINGS,
 };
 
 export function resolveFileName(format: string): string {
@@ -229,12 +238,262 @@ export class SideloomSettingTab extends PluginSettingTab {
         })
       );
 
+    this.buildDashboardSection(containerEl);
     this.buildModeSection(containerEl);
 
     if (this.plugin.settings.syncMode) {
       this.buildCoreLaunchSection(containerEl);
       this.buildCoreConnectSection(containerEl);
     }
+  }
+
+  private buildDashboardSection(containerEl: HTMLElement) {
+    const section = containerEl.createDiv("sl-setting-section");
+    section.createEl("h4", { text: "知识库首页", cls: "sl-setting-heading" });
+
+    const dashboard = this.plugin.settings.dashboard;
+
+    new Setting(section)
+      .setName("启用知识库首页")
+      .setDesc("开启后在 Sideloom 面板显示项目、收件箱、知识地图和常用入口等动态首页模块。")
+      .addToggle((toggle) =>
+        toggle.setValue(dashboard.enabled).onChange(async (value) => {
+          dashboard.enabled = value;
+          await this.plugin.saveSettings();
+          this.plugin.onModeChanged();
+        })
+      );
+
+    new Setting(section)
+      .setName("目录预设")
+      .setDesc("新仓库建议保持空配置；如果你的 vault 使用 PARA 目录，可一键导入推荐路径。")
+      .addButton((btn) =>
+        btn.setButtonText("导入 PARA 预设").onClick(async () => {
+          dashboard.inbox = { ...PARA_DASHBOARD_PRESET.inbox };
+          dashboard.projects = { ...PARA_DASHBOARD_PRESET.projects };
+          dashboard.knowledgeMaps = [...PARA_DASHBOARD_PRESET.knowledgeMaps];
+          dashboard.reviews = [...PARA_DASHBOARD_PRESET.reviews];
+          dashboard.quickLinks = [...PARA_DASHBOARD_PRESET.quickLinks];
+          await this.plugin.saveSettings();
+          this.plugin.onModeChanged();
+          this.display();
+        })
+      )
+      .addButton((btn) =>
+        btn.setButtonText("清空入口").onClick(async () => {
+          dashboard.projects.folder = "";
+          dashboard.projects.indexFile = "";
+          dashboard.inbox.folder = "";
+          dashboard.knowledgeMaps = [];
+          dashboard.reviews = [];
+          dashboard.quickLinks = [];
+          await this.plugin.saveSettings();
+          this.plugin.onModeChanged();
+          this.display();
+        })
+      );
+
+    const sectionLabels: Partial<Record<DashboardSection, string>> = {
+      quickCapture: "快速捕获",
+      tasks: "待办清单",
+      inbox: "收件箱",
+      knowledgeMaps: "知识地图",
+      reviews: "复盘维护",
+      quickLinks: "常用入口",
+    };
+
+    for (const key of ["inbox", "knowledgeMaps", "reviews", "quickLinks"] as DashboardSection[]) {
+      new Setting(section)
+        .setName(`显示${sectionLabels[key] ?? key}`)
+        .addToggle((toggle) =>
+          toggle.setValue(dashboard.sections.includes(key)).onChange(async (value) => {
+            dashboard.sections = value
+              ? Array.from(new Set([...dashboard.sections, key]))
+              : dashboard.sections.filter((item) => item !== key);
+            await this.plugin.saveSettings();
+            this.plugin.onModeChanged();
+          })
+        );
+    }
+
+    new Setting(section)
+      .setName("收件箱目录")
+      .setDesc("用于统计待整理内容，使用 vault 相对路径。")
+      .addText((text) =>
+        text
+          .setPlaceholder("00-收件箱/00-快速记录")
+          .setValue(dashboard.inbox.folder)
+          .onChange(async (value) => {
+            dashboard.inbox.folder = value.trim();
+            await this.plugin.saveSettings();
+          })
+      )
+      .addButton((btn) =>
+        btn.setButtonText("浏览").onClick(() => {
+          new FolderSuggestModal(this.app, (path) => {
+            dashboard.inbox.folder = path;
+            this.plugin.saveSettings();
+            this.display();
+          }).open();
+        })
+      );
+
+    new Setting(section)
+      .setName("收件箱超期天数")
+      .setDesc("超过该天数未修改的收件箱文件会计入超期待整理。")
+      .addText((text) =>
+        text
+          .setPlaceholder("7")
+          .setValue(String(dashboard.inbox.staleDays))
+          .onChange(async (value) => {
+            dashboard.inbox.staleDays = this.parsePositiveInt(value, 7);
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(section)
+      .setName("收件箱展示数量")
+      .setDesc("收件箱区最多展示的最近文件数量。")
+      .addText((text) =>
+        text
+          .setPlaceholder("6")
+          .setValue(String(dashboard.inbox.limit))
+          .onChange(async (value) => {
+            dashboard.inbox.limit = this.parsePositiveInt(value, 6);
+            await this.plugin.saveSettings();
+          })
+      );
+
+    this.buildLinkListSetting(section, "知识地图入口", dashboard.knowledgeMaps, async (links) => {
+      dashboard.knowledgeMaps = links;
+      await this.plugin.saveSettings();
+      this.plugin.onModeChanged();
+    });
+
+    this.buildLinkListSetting(section, "复盘维护入口", dashboard.reviews, async (links) => {
+      dashboard.reviews = links;
+      await this.plugin.saveSettings();
+      this.plugin.onModeChanged();
+    });
+
+    this.buildLinkListSetting(section, "常用入口", dashboard.quickLinks, async (links) => {
+      dashboard.quickLinks = links;
+      await this.plugin.saveSettings();
+      this.plugin.onModeChanged();
+    });
+  }
+
+  private parsePositiveInt(value: string, fallback: number): number {
+    const next = Number.parseInt(value, 10);
+    return Number.isFinite(next) && next > 0 ? next : fallback;
+  }
+
+  private buildLinkListSetting(
+    section: HTMLElement,
+    name: string,
+    links: DashboardLink[],
+    onChange: (links: DashboardLink[]) => Promise<void>
+  ) {
+    const box = section.createDiv("sl-dashboard-link-section");
+    box.createDiv({ text: name, cls: "sl-dashboard-link-title" });
+    box.createDiv({
+      text: "每个入口包含显示名称和 vault 相对路径，可选择文件或目录。",
+      cls: "sl-dashboard-link-desc",
+    });
+
+    const save = async (next: DashboardLink[]) => {
+      await onChange(next);
+      this.display();
+    };
+
+    if (links.length === 0) {
+      box.createDiv({ text: "暂无入口，点击下方按钮添加。", cls: "sl-dashboard-link-empty" });
+    }
+
+    links.forEach((link, index) => {
+      const row = box.createDiv("sl-dashboard-link-row");
+
+      const titleInput = row.createEl("input", {
+        type: "text",
+        cls: "sl-dashboard-link-input sl-dashboard-link-name",
+        attr: { placeholder: "名称" },
+      });
+      titleInput.value = link.title;
+      titleInput.addEventListener("change", async () => {
+        const next = [...links];
+        next[index] = { ...next[index], title: titleInput.value.trim() };
+        await save(next.filter((item) => item.title || item.path));
+      });
+
+      const pathInput = row.createEl("input", {
+        type: "text",
+        cls: "sl-dashboard-link-input sl-dashboard-link-path",
+        attr: { placeholder: "vault 相对路径" },
+      });
+      pathInput.value = link.path;
+      pathInput.addEventListener("change", async () => {
+        const next = [...links];
+        next[index] = { ...next[index], path: pathInput.value.trim() };
+        await save(next.filter((item) => item.title || item.path));
+      });
+
+      this.createLinkRowButton(row, "文件", () => {
+        new FileSuggestModal(this.app, async (path) => {
+          const next = [...links];
+          next[index] = { ...next[index], path };
+          await save(next);
+        }).open();
+      });
+
+      this.createLinkRowButton(row, "目录", () => {
+        new FolderSuggestModal(this.app, async (path) => {
+          const next = [...links];
+          next[index] = { ...next[index], path };
+          await save(next);
+        }).open();
+      });
+
+      this.createLinkRowButton(row, "↑", async () => {
+        if (index === 0) return;
+        const next = [...links];
+        [next[index - 1], next[index]] = [next[index], next[index - 1]];
+        await save(next);
+      }, index === 0);
+
+      this.createLinkRowButton(row, "↓", async () => {
+        if (index === links.length - 1) return;
+        const next = [...links];
+        [next[index], next[index + 1]] = [next[index + 1], next[index]];
+        await save(next);
+      }, index === links.length - 1);
+
+      this.createLinkRowButton(row, "删除", async () => {
+        await save(links.filter((_, itemIndex) => itemIndex !== index));
+      }, false, true);
+    });
+
+    const addRow = box.createDiv("sl-dashboard-link-actions");
+    this.createLinkRowButton(addRow, "新增入口", async () => {
+      await save([...links, { title: "新入口", path: "" }]);
+    });
+  }
+
+  private createLinkRowButton(
+    parent: HTMLElement,
+    label: string,
+    onClick: () => void | Promise<void>,
+    disabled = false,
+    warning = false
+  ) {
+    const btn = parent.createEl("button", {
+      text: label,
+      cls: `sl-dashboard-link-btn${warning ? " is-warning" : ""}`,
+    });
+    btn.disabled = disabled;
+    btn.addEventListener("click", async () => {
+      await onClick();
+    });
+    return btn;
   }
 
   private buildModeSection(containerEl: HTMLElement) {

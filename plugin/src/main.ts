@@ -6,6 +6,7 @@ import {
   DEFAULT_SETTINGS,
 } from "./settings";
 import { CoreLauncher } from "./core-launcher";
+import { mergeDashboardSettings } from "./dashboard-config";
 
 export default class SideloomPlugin extends Plugin {
   settings!: SideloomSettings;
@@ -123,7 +124,9 @@ export default class SideloomPlugin extends Plugin {
   }
 
   async loadSettings() {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    const data = (await this.loadData()) as Partial<SideloomSettings> | null;
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
+    this.settings.dashboard = mergeDashboardSettings(data?.dashboard);
   }
 
   async saveSettings() {

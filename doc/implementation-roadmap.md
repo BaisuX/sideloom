@@ -1,6 +1,6 @@
 # Sideloom 实现路线图
 
-> 3 步走已全部完成。后续为高优先级改进 + 中优先级功能。
+> 3 步走已全部完成。Plugin v1.1.0 已完成知识库首页精简、PARA 演示仓库、二层子任务与关联文档短标签；Display 子任务展示仍为后续待开发。
 
 ## 第 1 步：Core 消息中转服务 ✅
 
@@ -56,6 +56,9 @@
 | P8 | 指定目标设备推送 | 设备选择器下拉框 + targetDisplayId 参数传递 | ✅ |
 | P9 | 拖拽排序待办事项 | HTML5 Drag API + drag handle + reorder 保存 | ✅ |
 | P10 | 推送笔记智能回退 | 无编辑器时弹出 NotePushModal 搜索选择任意 .md 文件推送 | ✅ |
+| P11 | 二层子任务 | Plugin 解析/保存二层 Markdown 子任务，父任务可新增子任务 | ✅ |
+| P12 | 关联文档短标签 | 新增待办可选择关联文档，任务名称完成，短标签跳转文档 | ✅ |
+| P13 | 知识库首页精简 | 移除当前上下文/当前项目卡片，保留收件箱、知识地图、复盘维护、常用入口 | ✅ |
 
 ---
 
@@ -118,7 +121,8 @@
 | ✅ 已实施 | Issue #2 | APK 调试控制台 — [specs/debug-panel-design.md](./specs/2026-06-02-debug-panel-design.md) |
 | ✅ 已修复 | Issue #6 | 代码审查 3 个 Critical — themeObserver 内存泄漏 / pushAllFiles 忽略返回值 / NotePushModal 未检查返回值 — [known-issues.md#issue-6](./known-issues.md) |
 | ⏸ 待真机验证 | Issue #1 | QR 扫码 fallback — 代码已合，详见 [known-issues.md#issue-1](./known-issues.md) |
-| 📋 待排期 | Issue #3 | 旧版 WebView 兼容 — [specs/old-webview-compat.md](./specs/2026-06-02-old-webview-compat.md) |
+| ⏸ 待 Android 8 真机回归 | Issue #3 | 旧版 WebView 兼容 — legacy 构建已合，详见 [known-issues.md](./known-issues.md) |
+| 📋 待开发 | Issue #7 | Display 子任务展示与回写 — Plugin 已支持二层 Markdown 子任务；Display 当前仍按单层任务展示，后续需扩展解析、协议和 `kanban:task-update` 回写 |
 
 ---
 
