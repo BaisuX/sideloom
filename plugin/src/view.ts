@@ -66,6 +66,7 @@ export class DashboardView extends ItemView {
   private currentFile: string;
   private activeFilter: FilterKey = "all";
   private activeSort: SortKey = "default";
+  private editModal: EditTaskModal | null = null;
 
   constructor(leaf: WorkspaceLeaf, plugin: SideloomPlugin) {
     super(leaf);
@@ -188,6 +189,8 @@ this.updateTime();
     this.tasks = [];
     this.activeFilter = "all";
     this.activeSort = "default";
+    this.editModal?.close();
+    this.editModal = null;
     await this.loadTasks();
     this.renderFull();
   }
@@ -392,7 +395,22 @@ this.updateTime();
 
   // ---- Filter & Sort ----
 
-  private getFilteredTasks(): TaskItem[] {
+  private matchesFilter(task: TaskItem, filter: FilterKey, todayStr: string, tomorrowStr: string, weekEndStr: string): boolean {
+    switch (filter) {
+      case "undone":
+        return !task.done;
+      case "today":
+        return task.due === todayStr;
+      case "tomorrow":
+        return task.due === tomorrowStr;
+      case "week":
+        return !!task.due && task.due >= todayStr && task.due <= weekEndStr;
+      default:
+        return true;
+    }
+  }
+
+  private getFilterContext() {
     const today = new Date();
     const todayStr = today.toISOString().slice(0, 10);
     const tomorrow = new Date(today);
@@ -401,25 +419,15 @@ this.updateTime();
     const weekEnd = new Date(today);
     weekEnd.setDate(weekEnd.getDate() + 7);
     const weekEndStr = weekEnd.toISOString().slice(0, 10);
+    return { todayStr, tomorrowStr, weekEndStr };
+  }
 
-    let filtered: TaskItem[];
-    switch (this.activeFilter) {
-      case "undone":
-        filtered = this.tasks.filter((t) => !t.done);
-        break;
-      case "today":
-        filtered = this.tasks.filter((t) => t.due === todayStr);
-        break;
-      case "tomorrow":
-        filtered = this.tasks.filter((t) => t.due === tomorrowStr);
-        break;
-      case "week":
-        filtered = this.tasks.filter((t) => t.due >= todayStr && t.due <= weekEndStr);
-        break;
-      default:
-        filtered = [...this.tasks];
-    }
-
+  private getFilteredTasks(): TaskItem[] {
+    const { todayStr, tomorrowStr, weekEndStr } = this.getFilterContext();
+    const filtered = this.tasks.filter((task) => {
+      if (this.matchesFilter(task, this.activeFilter, todayStr, tomorrowStr, weekEndStr)) return true;
+      return task.children.some((child) => this.matchesFilter(child, this.activeFilter, todayStr, tomorrowStr, weekEndStr));
+    });
     return this.sortTasks(filtered);
   }
 
@@ -445,21 +453,19 @@ this.updateTime();
   }
 
   private getFilterCounts() {
-    const today = new Date();
-    const todayStr = today.toISOString().slice(0, 10);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const tomorrowStr = tomorrow.toISOString().slice(0, 10);
-    const weekEnd = new Date(today);
-    weekEnd.setDate(weekEnd.getDate() + 7);
-    const weekEndStr = weekEnd.toISOString().slice(0, 10);
+    const { todayStr, tomorrowStr, weekEndStr } = this.getFilterContext();
+    const countFor = (filter: FilterKey) => this.tasks.filter((task) => {
+      if (filter === "all") return true;
+      if (this.matchesFilter(task, filter, todayStr, tomorrowStr, weekEndStr)) return true;
+      return task.children.some((child) => this.matchesFilter(child, filter, todayStr, tomorrowStr, weekEndStr));
+    }).length;
 
     return {
       all: this.tasks.length,
-      undone: this.tasks.filter((t) => !t.done).length,
-      today: this.tasks.filter((t) => t.due === todayStr).length,
-      tomorrow: this.tasks.filter((t) => t.due === tomorrowStr).length,
-      week: this.tasks.filter((t) => t.due >= todayStr && t.due <= weekEndStr).length,
+      undone: countFor("undone"),
+      today: countFor("today"),
+      tomorrow: countFor("tomorrow"),
+      week: countFor("week"),
     };
   }
 
@@ -524,7 +530,7 @@ this.updateTime();
           </div>
         </div>
 
-        <div class="sl-card sl-col-span-3">
+        <div class="sl-card sl-task-card sl-col-span-3">
           <div class="sl-card-header">
             <span class="sl-card-title">待办清单</span>
             <div class="sl-card-header-right">
@@ -536,10 +542,12 @@ this.updateTime();
 
           <div class="sl-add-task">
             <input type="text" id="sl-task-input" placeholder="输入待办事项…" maxlength="120" />
-            <select id="sl-task-ref-select" title="关联文档">
-              <option value="">关联文档</option>
-              ${this.buildTaskRefOptions()}
-            </select>
+            <div class="sl-task-ref-picker" id="sl-task-ref-picker">
+              <input type="text" id="sl-task-ref-label" placeholder="关联文档" readonly />
+              <input type="hidden" id="sl-task-ref-value" />
+              <button type="button" id="sl-task-ref-btn">浏览</button>
+              <button type="button" id="sl-task-ref-clear" title="清除关联文档">×</button>
+            </div>
             <select id="sl-task-priority-select">
               <option value="medium">中</option>
               <option value="high">高</option>
@@ -671,18 +679,6 @@ this.updateTime();
       .join("");
   }
 
-  private buildTaskRefOptions(): string {
-    return this.app.vault.getFiles()
-      .filter((f) => f.extension === "md")
-      .filter((f) => !f.path.includes(".obsidian/"))
-      .sort((a, b) => a.path.localeCompare(b.path, "zh-CN"))
-      .map((f) => {
-        const path = f.path.replace(/\.md$/i, "");
-        return `<option value="${this.escapeHtml(path)}">${this.escapeHtml(f.basename)}</option>`;
-      })
-      .join("");
-  }
-
   private renderTaskItems(): string {
     const filtered = this.getFilteredTasks();
     if (filtered.length === 0) {
@@ -699,12 +695,8 @@ this.updateTime();
             <span class="sl-task-label-text" data-toggle-task="${this.escapeHtml(t.id)}" role="button" tabindex="0">${this.escapeHtml(display.text)}</span>
             ${this.renderTaskRefs(display.refs)}
           </span>
-          <span class="sl-task-due">${t.due}</span>
-          <span class="sl-task-priority ${t.priority}">${this.priorityLabel(t.priority)}</span>
-          <span class="sl-task-archive${t.done ? "" : " sl-hidden"}" data-archive="${t.id}" title="归档">📦</span>
-          <span class="sl-task-edit" data-edit="${t.id}" title="编辑">✎</span>
-          <span class="sl-task-subtask" data-add-subtask="${t.id}" title="新增子任务">＋</span>
-          <span class="sl-task-delete" data-delete="${t.id}" title="删除">✕</span>
+          ${this.renderTaskMeta(t)}
+          ${this.renderTaskActions(t)}
           ${this.renderSubtaskItems(t)}
         </li>`;
       })
@@ -712,10 +704,14 @@ this.updateTime();
   }
 
   private renderSubtaskItems(task: TaskItem): string {
-    if (task.children.length === 0) return "";
+    const { todayStr, tomorrowStr, weekEndStr } = this.getFilterContext();
+    const visibleChildren = this.activeFilter === "all"
+      ? task.children
+      : task.children.filter((child) => this.matchesFilter(child, this.activeFilter, todayStr, tomorrowStr, weekEndStr));
+    if (visibleChildren.length === 0) return "";
     return `
       <ul class="sl-subtask-list" aria-label="子任务">
-        ${task.children.map((child) => {
+        ${visibleChildren.map((child) => {
           const display = this.getTaskDisplay(child.label);
           return `
             <li class="sl-subtask-item${child.done ? " done" : ""}" data-id="${this.escapeHtml(child.id)}">
@@ -725,6 +721,8 @@ this.updateTime();
                 <span class="sl-task-label-text" data-toggle-task="${this.escapeHtml(child.id)}" role="button" tabindex="0">${this.escapeHtml(display.text)}</span>
                 ${this.renderTaskRefs(display.refs)}
               </span>
+              ${this.renderTaskMeta(child, "sl-subtask")}
+              ${this.renderTaskActions(child, true)}
             </li>
           `;
         }).join("")}
@@ -758,6 +756,39 @@ this.updateTime();
     `;
   }
 
+  private renderTaskMeta(task: TaskItem, scopeClass = ""): string {
+    const dueClasses = ["sl-task-due", scopeClass, !task.due ? "is-empty" : ""]
+      .filter(Boolean)
+      .join(" ");
+    const priorityClasses = ["sl-task-priority", task.priority, scopeClass ? `${scopeClass}-priority` : ""]
+      .filter(Boolean)
+      .join(" ");
+    const dueText = task.due || "\u2014";
+    return `
+      <span class="${dueClasses}">${this.escapeHtml(dueText)}</span>
+      <span class="${priorityClasses}">${this.priorityLabel(task.priority)}</span>
+    `;
+  }
+
+
+  private renderTaskActions(task: TaskItem, isSubtask = false): string {
+    if (isSubtask) {
+      return `
+        <span class="sl-task-actions sl-subtask-actions">
+          <span class="sl-task-edit sl-subtask-edit" data-edit="${this.escapeHtml(task.id)}" title="编辑">✎</span>
+          <span class="sl-task-delete sl-subtask-delete" data-delete="${this.escapeHtml(task.id)}" title="删除">✕</span>
+        </span>
+      `;
+    }
+    return `
+      <span class="sl-task-actions">
+        <span class="sl-task-archive${task.done ? "" : " sl-hidden"}" data-archive="${this.escapeHtml(task.id)}" title="归档">📦</span>
+        <span class="sl-task-edit" data-edit="${this.escapeHtml(task.id)}" title="编辑">✎</span>
+        <span class="sl-task-subtask" data-add-subtask="${this.escapeHtml(task.id)}" title="新增子任务">＋</span>
+        <span class="sl-task-delete" data-delete="${this.escapeHtml(task.id)}" title="删除">✕</span>
+      </span>
+    `;
+  }
   // ---- Render ----
 
   private renderFull() {
@@ -772,7 +803,7 @@ this.updateTime();
 
   async applyTaskUpdate(payload: { listName: string; taskId?: string; label: string; done: boolean; completedAt?: string }) {
     const task = payload.taskId
-      ? this.tasks.find((t) => t.id === payload.taskId) || this.tasks.find((t) => t.label === payload.label)
+      ? this.findTaskById(payload.taskId)?.task || this.tasks.find((t) => t.label === payload.label)
       : this.tasks.find((t) => t.label === payload.label);
     if (!task) return;
     if (task.done === payload.done) return;
@@ -795,16 +826,20 @@ this.updateTime();
     if (input) input.value = "";
   }
 
-  private async addSubtask(parentId: string, label: string) {
+  private async addSubtask(parentId: string, label: string, refPath: string, priority: TaskItem["priority"], due: string) {
     const parent = this.tasks.find((t) => t.id === parentId);
     const trimmed = label.trim();
     if (!parent || !trimmed) return;
+    if (this.isChildDueInvalid(due, parent.due)) {
+      new Notice(`Sideloom: 子任务截止日期不能晚于父任务（${parent.due}）`);
+      return;
+    }
     const id = `${parent.id}-${parent.children.length + 1}`;
     parent.children.push({
       id,
-      label: trimmed,
-      priority: "medium",
-      due: "",
+      label: refPath ? `${trimmed} [[${refPath}]]` : trimmed,
+      priority,
+      due,
       done: false,
       completedAt: "",
       children: [],
@@ -839,6 +874,13 @@ this.updateTime();
   }
 
   private async deleteTask(id: string) {
+    const found = this.findTaskById(id);
+    if (found?.parent) {
+      found.parent.children = found.parent.children.filter((child) => child.id !== id);
+      await this.saveTasksToFile();
+      this.refreshTaskList();
+      return;
+    }
     this.tasks = this.tasks.filter((t) => t.id !== id);
     await this.saveTasksToFile();
     this.refreshTaskList();
@@ -855,58 +897,41 @@ this.updateTime();
   }
 
   private startEditTask(id: string) {
-    const task = this.tasks.find((t) => t.id === id);
+    const found = this.findTaskById(id);
+    const task = found?.task;
     if (!task) return;
 
-    const item = this.contentEl.querySelector(`.sl-task-item[data-id="${id}"]`);
-    if (!item) return;
+    this.editModal?.close();
+    let modal: EditTaskModal;
+    modal = new EditTaskModal(this.app, task, found.parent, async (draft) => {
+      if (found.parent && this.isChildDueInvalid(draft.due, found.parent.due)) {
+        new Notice(`Sideloom: 子任务截止日期不能晚于父任务（${found.parent.due}）`);
+        return false;
+      }
+      if (!found.parent) {
+        const violatingChildren = this.findChildrenBeyondDue(task, draft.due);
+        if (violatingChildren.length > 0) {
+          const childNames = violatingChildren
+            .slice(0, 2)
+            .map((child) => this.getTaskDisplay(child.label).text)
+            .join("、");
+          const suffix = violatingChildren.length > 2 ? " 等子任务" : "";
+          new Notice(`Sideloom: 父任务截止日期不能早于已有子任务（${childNames}${suffix}）`);
+          return false;
+        }
+      }
 
-    const html = `
-      <div class="sl-task-edit-form">
-        <input type="text" class="sl-edit-input" value="${this.escapeHtml(task.label)}" maxlength="120" />
-        <select class="sl-edit-priority">
-          <option value="high"${task.priority === "high" ? " selected" : ""}>高</option>
-          <option value="medium"${task.priority === "medium" ? " selected" : ""}>中</option>
-          <option value="low"${task.priority === "low" ? " selected" : ""}>低</option>
-        </select>
-        <input type="date" class="sl-edit-due" value="${task.due}" />
-        <button class="sl-edit-save" data-save="${id}">保存</button>
-        <button class="sl-edit-cancel" data-cancel="${id}">取消</button>
-      </div>
-    `;
-    item.innerHTML = html;
-
-    const input = item.querySelector(".sl-edit-input") as HTMLInputElement;
-    if (input && window.matchMedia("(min-width: 769px)").matches) {
-      input.focus();
-      input.select();
-    }
-
-    item.querySelector(".sl-edit-save")?.addEventListener("click", () => this.saveEditTask(id));
-    item.querySelector(".sl-edit-cancel")?.addEventListener("click", () => this.refreshTaskList());
-    input.addEventListener("keydown", (e: KeyboardEvent) => {
-      if (e.key === "Enter") this.saveEditTask(id);
-      if (e.key === "Escape") this.refreshTaskList();
+      task.label = draft.refPath ? `${draft.label} [[${draft.refPath}]]` : draft.label;
+      task.priority = draft.priority;
+      task.due = draft.due;
+      await this.saveTasksToFile();
+      this.refreshTaskList();
+      return true;
+    }, () => {
+      if (this.editModal === modal) this.editModal = null;
     });
-  }
-
-  private async saveEditTask(id: string) {
-    const task = this.tasks.find((t) => t.id === id);
-    if (!task) return;
-
-    const item = this.contentEl.querySelector(`.sl-task-item[data-id="${id}"]`);
-    if (!item) return;
-
-    const input = item.querySelector(".sl-edit-input") as HTMLInputElement;
-    const priority = item.querySelector(".sl-edit-priority") as HTMLSelectElement;
-    const due = item.querySelector(".sl-edit-due") as HTMLInputElement;
-
-    task.label = input?.value.trim() || task.label;
-    task.priority = (priority?.value ?? task.priority) as TaskItem["priority"];
-    task.due = due?.value ?? task.due;
-
-    await this.saveTasksToFile();
-    this.refreshTaskList();
+    this.editModal = modal;
+    modal.open();
   }
 
   private refreshTaskList() {
@@ -1068,23 +1093,55 @@ this.updateTime();
 
     const taskInput = this.contentEl.querySelector("#sl-task-input") as HTMLInputElement;
     const addBtn = this.contentEl.querySelector("#sl-add-task-btn");
-    const taskRefSelect = this.contentEl.querySelector("#sl-task-ref-select") as HTMLSelectElement;
+    const taskRefLabel = this.contentEl.querySelector("#sl-task-ref-label") as HTMLInputElement;
+    const taskRefValue = this.contentEl.querySelector("#sl-task-ref-value") as HTMLInputElement;
+    const taskRefBtn = this.contentEl.querySelector("#sl-task-ref-btn") as HTMLButtonElement;
+    const taskRefClear = this.contentEl.querySelector("#sl-task-ref-clear") as HTMLButtonElement;
     const prioritySelect = this.contentEl.querySelector("#sl-task-priority-select") as HTMLSelectElement;
     const dueInput = this.contentEl.querySelector("#sl-task-due") as HTMLInputElement;
 
     const handleAdd = () => {
       const label = taskInput?.value.trim();
       if (label) {
-        const refPath = taskRefSelect?.value;
+        const refPath = taskRefValue?.value;
         const fullLabel = refPath ? `${label} [[${refPath}]]` : label;
         this.addTask(fullLabel, (prioritySelect?.value ?? "medium") as TaskItem["priority"], dueInput?.value ?? "");
-        if (taskRefSelect) taskRefSelect.value = "";
+        if (taskRefValue) taskRefValue.value = "";
+        if (taskRefLabel) {
+          taskRefLabel.value = "";
+          taskRefLabel.title = "";
+        }
       }
     };
 
     addBtn?.addEventListener("click", handleAdd);
     taskInput?.addEventListener("keydown", (e: KeyboardEvent) => {
       if (e.key === "Enter") handleAdd();
+    });
+
+    const openTaskRefPicker = () => {
+      new TaskRefSuggestModal(this.app, (path, title) => {
+        if (taskRefValue) taskRefValue.value = path;
+        if (taskRefLabel) {
+          taskRefLabel.value = title;
+          taskRefLabel.title = path;
+        }
+      }).open();
+    };
+    taskRefBtn?.addEventListener("click", openTaskRefPicker);
+    taskRefLabel?.addEventListener("click", openTaskRefPicker);
+    taskRefLabel?.addEventListener("keydown", (e: KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openTaskRefPicker();
+      }
+    });
+    taskRefClear?.addEventListener("click", () => {
+      if (taskRefValue) taskRefValue.value = "";
+      if (taskRefLabel) {
+        taskRefLabel.value = "";
+        taskRefLabel.title = "";
+      }
     });
 
     this.contentEl.querySelector("#sl-file-select")?.addEventListener("change", (e) => {
@@ -1277,7 +1334,10 @@ this.updateTime();
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
         const id = (btn as HTMLElement).dataset.addSubtask;
-        if (id) new NewSubtaskModal(this.app, (label) => this.addSubtask(id, label)).open();
+        if (id) {
+          const parent = this.tasks.find((task) => task.id === id) ?? null;
+          new NewSubtaskModal(this.app, parent, (label, refPath, priority, due) => this.addSubtask(id, label, refPath, priority, due)).open();
+        }
       });
     });
 
@@ -1374,6 +1434,15 @@ this.updateTime();
     return { high: "高", medium: "中", low: "低" }[p];
   }
 
+  private isChildDueInvalid(childDue: string, parentDue: string): boolean {
+    return !!childDue && !!parentDue && childDue > parentDue;
+  }
+
+  private findChildrenBeyondDue(task: TaskItem, parentDue: string): TaskItem[] {
+    if (!parentDue) return [];
+    return task.children.filter((child: TaskItem) => !!child.due && child.due > parentDue);
+  }
+
   private escapeHtml(text: string): string {
     const div = document.createElement("div");
     div.textContent = text;
@@ -1428,48 +1497,294 @@ class NewListModal extends Modal {
 }
 
 class NewSubtaskModal extends Modal {
-  private onSubmit: (label: string) => void;
+  private parentTask: TaskItem | null;
+  private onSubmit: (label: string, refPath: string, priority: TaskItem["priority"], due: string) => void;
 
-  constructor(app: App, onSubmit: (label: string) => void) {
+  constructor(app: App, parentTask: TaskItem | null, onSubmit: (label: string, refPath: string, priority: TaskItem["priority"], due: string) => void) {
     super(app);
+    this.parentTask = parentTask;
     this.onSubmit = onSubmit;
   }
 
   onOpen() {
     const { contentEl } = this;
+    contentEl.addClass("sl-edit-task-modal");
     contentEl.createEl("h3", { text: "新增子任务" });
+    if (this.parentTask?.due) {
+      contentEl.createEl("p", {
+        text: `父任务截止日期：${this.parentTask.due}，子任务不能晚于该日期`,
+        cls: "sl-edit-task-parent sl-edit-task-note",
+      });
+    }
 
     let label = "";
-    new Setting(contentEl)
-      .setName("子任务")
-      .addText((text) => {
-        text.setPlaceholder("输入子任务内容")
-          .onChange((value) => { label = value; });
-        text.inputEl.addEventListener("keydown", (e: KeyboardEvent) => {
-          if (e.key === "Enter") {
-            this.onSubmit(label);
-            this.close();
-          }
-        });
-        if (window.matchMedia("(min-width: 769px)").matches) {
-          setTimeout(() => text.inputEl.focus(), 10);
-        }
-      });
+    let refPath = "";
 
-    new Setting(contentEl)
-      .addButton((btn) => btn.setButtonText("取消").onClick(() => this.close()))
-      .addButton((btn) =>
-        btn.setButtonText("添加")
-          .setCta()
-          .onClick(() => {
-            this.onSubmit(label);
-            this.close();
-          })
-      );
+    const nameRow = contentEl.createDiv({ cls: "sl-edit-task-field" });
+    nameRow.createEl("label", { text: "子任务内容" });
+    const nameInput = nameRow.createEl("textarea", { cls: "sl-edit-task-name" });
+    nameInput.rows = 3;
+    nameInput.maxLength = 200;
+    nameInput.addEventListener("input", () => { label = nameInput.value; });
+
+    const refRow = contentEl.createDiv({ cls: "sl-edit-task-field" });
+    refRow.createEl("label", { text: "关联文档" });
+    const refPicker = refRow.createDiv({ cls: "sl-edit-task-ref" });
+    const refLabel = refPicker.createEl("input", {
+      type: "text",
+      placeholder: "未选择关联文档",
+    });
+    refLabel.readOnly = true;
+    const browseBtn = refPicker.createEl("button", { text: "浏览" });
+    const clearBtn = refPicker.createEl("button", { text: "清除" });
+    const openRefPicker = () => {
+      new TaskRefSuggestModal(this.app, (path, title) => {
+        refPath = path;
+        refLabel.value = title;
+        refLabel.title = path;
+      }).open();
+    };
+    refLabel.addEventListener("click", openRefPicker);
+    browseBtn.addEventListener("click", openRefPicker);
+    clearBtn.addEventListener("click", () => {
+      refPath = "";
+      refLabel.value = "";
+      refLabel.title = "";
+    });
+
+    const metaRow = contentEl.createDiv({ cls: "sl-edit-task-meta" });
+    const priorityField = metaRow.createDiv({ cls: "sl-edit-task-field" });
+    priorityField.createEl("label", { text: "优先级" });
+    const prioritySelect = priorityField.createEl("select");
+    [["medium", "中"], ["high", "高"], ["low", "低"]].forEach(([value, labelText]) => {
+      const option = prioritySelect.createEl("option", { text: labelText });
+      option.value = value;
+    });
+
+    const dueField = metaRow.createDiv({ cls: "sl-edit-task-field" });
+    dueField.createEl("label", { text: "截止日期" });
+    const dueInput = dueField.createEl("input", { type: "date" });
+    if (this.parentTask?.due) {
+      dueInput.max = this.parentTask.due;
+      dueInput.value = this.parentTask.due;
+    } else {
+      dueInput.value = new Date().toISOString().slice(0, 10);
+    }
+
+    const actions = contentEl.createDiv({ cls: "sl-edit-task-actions" });
+    const addBtn = actions.createEl("button", { text: "添加", cls: "mod-cta" });
+    const cancelBtn = actions.createEl("button", { text: "取消" });
+
+    const handleSubmit = () => {
+      const trimmed = label.trim();
+      if (!trimmed) {
+        new Notice("Sideloom: 子任务内容不能为空");
+        return;
+      }
+      this.onSubmit(trimmed, refPath, prioritySelect.value as TaskItem["priority"], dueInput.value);
+      this.close();
+    };
+
+    addBtn.addEventListener("click", handleSubmit);
+    cancelBtn.addEventListener("click", () => this.close());
+    nameInput.addEventListener("keydown", (e: KeyboardEvent) => {
+      if (e.key === "Escape") this.close();
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        handleSubmit();
+      }
+    });
+
+    window.setTimeout(() => nameInput.focus(), 0);
   }
 
   onClose() {
     this.contentEl.empty();
+  }
+}
+
+interface EditTaskDraft {
+  label: string;
+  refPath: string;
+  priority: TaskItem["priority"];
+  due: string;
+}
+
+class EditTaskModal extends Modal {
+  private task: TaskItem;
+  private parent: TaskItem | null;
+  private onSave: (draft: EditTaskDraft) => Promise<boolean>;
+  private onClosed: () => void;
+
+  constructor(app: App, task: TaskItem, parent: TaskItem | null, onSave: (draft: EditTaskDraft) => Promise<boolean>, onClosed: () => void) {
+    super(app);
+    this.task = task;
+    this.parent = parent;
+    this.onSave = onSave;
+    this.onClosed = onClosed;
+  }
+
+  onOpen() {
+    const { contentEl } = this;
+    this.modalEl.addClass("sl-edit-task-modal-shell");
+    contentEl.addClass("sl-edit-task-modal");
+    contentEl.createEl("h3", { text: this.parent ? "编辑子任务" : "编辑任务" });
+    if (this.parent) {
+      contentEl.createEl("p", {
+        text: `父任务：${this.extractTaskDisplay(this.parent.label).text}`,
+        cls: "sl-edit-task-parent",
+      });
+      if (this.parent.due) {
+        contentEl.createEl("p", {
+          text: `父任务截止日期：${this.parent.due}，子任务不能晚于该日期`,
+          cls: "sl-edit-task-parent sl-edit-task-note",
+        });
+      }
+    }
+
+    const display = this.extractTaskDisplay(this.task.label);
+    const ref = display.refs[0];
+
+    const nameRow = contentEl.createDiv({ cls: "sl-edit-task-field" });
+    nameRow.createEl("label", { text: "任务名称" });
+    const nameInput = nameRow.createEl("textarea", { cls: "sl-edit-task-name" });
+    nameInput.value = display.text;
+    nameInput.rows = 3;
+    nameInput.maxLength = 200;
+
+    const refRow = contentEl.createDiv({ cls: "sl-edit-task-field" });
+    refRow.createEl("label", { text: "关联文档" });
+    const refPicker = refRow.createDiv({ cls: "sl-edit-task-ref" });
+    const refLabel = refPicker.createEl("input", {
+      type: "text",
+      placeholder: "未选择关联文档",
+    });
+    refLabel.readOnly = true;
+    refLabel.value = ref?.title ?? "";
+    refLabel.title = ref?.path ?? "";
+    let refPath = ref?.path ?? "";
+    const browseBtn = refPicker.createEl("button", { text: "浏览" });
+    const clearBtn = refPicker.createEl("button", { text: "清除" });
+    const openRefPicker = () => {
+      new TaskRefSuggestModal(this.app, (path, title) => {
+        refPath = path;
+        refLabel.value = title;
+        refLabel.title = path;
+      }).open();
+    };
+    refLabel.addEventListener("click", openRefPicker);
+    browseBtn.addEventListener("click", openRefPicker);
+    clearBtn.addEventListener("click", () => {
+      refPath = "";
+      refLabel.value = "";
+      refLabel.title = "";
+    });
+
+    const metaRow = contentEl.createDiv({ cls: "sl-edit-task-meta" });
+    const priorityField = metaRow.createDiv({ cls: "sl-edit-task-field" });
+    priorityField.createEl("label", { text: "优先级" });
+    const prioritySelect = priorityField.createEl("select");
+    [["high", "高"], ["medium", "中"], ["low", "低"]].forEach(([value, labelText]) => {
+      const option = prioritySelect.createEl("option", { text: labelText });
+      option.value = value;
+      option.selected = this.task.priority === value;
+    });
+
+    const dueField = metaRow.createDiv({ cls: "sl-edit-task-field" });
+    dueField.createEl("label", { text: "截止日期" });
+    const dueInput = dueField.createEl("input", { type: "date" });
+    dueInput.value = this.task.due;
+    if (this.parent?.due) {
+      dueInput.max = this.parent.due;
+    }
+
+    const actions = contentEl.createDiv({ cls: "sl-edit-task-actions" });
+    const saveBtn = actions.createEl("button", { text: "保存", cls: "mod-cta" });
+    const cancelBtn = actions.createEl("button", { text: "取消" });
+    saveBtn.addEventListener("click", async () => {
+      const label = nameInput.value.trim();
+      if (!label) {
+        new Notice("Sideloom: 任务名称不能为空");
+        return;
+      }
+      saveBtn.disabled = true;
+      const saved = await this.onSave({
+        label,
+        refPath,
+        priority: prioritySelect.value as TaskItem["priority"],
+        due: dueInput.value,
+      });
+      saveBtn.disabled = false;
+      if (saved) this.close();
+    });
+    cancelBtn.addEventListener("click", () => this.close());
+    nameInput.addEventListener("keydown", async (e: KeyboardEvent) => {
+      if (e.key === "Escape") this.close();
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        saveBtn.click();
+      }
+    });
+
+    window.setTimeout(() => nameInput.focus(), 0);
+  }
+
+  onClose() {
+    this.onClosed();
+    this.contentEl.empty();
+  }
+
+  private extractTaskDisplay(label: string): { text: string; refs: { title: string; path: string }[] } {
+    const refs: { title: string; path: string }[] = [];
+    const text = label
+      .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_match, rawPath: string, alias?: string) => {
+        const path = rawPath.trim();
+        const title = (alias || path.split("/").pop() || path).replace(/\.md$/i, "").trim();
+        refs.push({ title, path });
+        return "";
+      })
+      .replace(/\s{2,}/g, " ")
+      .trim();
+    return {
+      text: text || label,
+      refs,
+    };
+  }
+}
+
+interface TaskRefCandidate {
+  title: string;
+  path: string;
+  fullPath: string;
+}
+
+class TaskRefSuggestModal extends FuzzySuggestModal<TaskRefCandidate> {
+  private onSelect: (path: string, title: string) => void;
+
+  constructor(app: App, onSelect: (path: string, title: string) => void) {
+    super(app);
+    this.onSelect = onSelect;
+    this.setPlaceholder("搜索关联文档...");
+  }
+
+  getItems(): TaskRefCandidate[] {
+    return this.app.vault.getFiles()
+      .filter((f) => f.extension === "md")
+      .filter((f) => !f.path.includes(".obsidian/"))
+      .sort((a, b) => a.path.localeCompare(b.path, "zh-CN"))
+      .map((f) => ({
+        title: f.basename,
+        path: f.path.replace(/\.md$/i, ""),
+        fullPath: f.path,
+      }));
+  }
+
+  getItemText(item: TaskRefCandidate): string {
+    return `${item.title} ${item.fullPath}`;
+  }
+
+  onChooseItem(item: TaskRefCandidate): void {
+    this.onSelect(item.path, item.title);
   }
 }
 

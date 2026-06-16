@@ -1,6 +1,6 @@
 const TAG_LABEL: Record<string, string> = { work: "工作", life: "生活", study: "学习" };
 const PRIO_LABEL: Record<string, string> = { high: "高", medium: "中", low: "低" };
-const TASK_RE = /^- \[(.)\] (.+?)( \| priority:(high|medium|low))?( \| due:(\d{4}-\d{2}-\d{2}))?( \| completed:\S+)?\s*$/;
+const TASK_RE = /^(\s*)- \[(.)\] (.+?)( \| priority:(high|medium|low))?( \| due:(\d{4}-\d{2}-\d{2}))?( \| completed:(\d{4}-\d{2}-\d{2}))?\s*$/;
 
 export interface TaskItem {
   id: string;
@@ -8,21 +8,41 @@ export interface TaskItem {
   label: string;
   priority: "high" | "medium" | "low";
   due: string;
+  completedAt: string;
+  children: TaskItem[];
 }
 
 export function parseTasks(md: string): TaskItem[] {
-  return (md || "").split("\n").reduce<TaskItem[]>((acc, line, index) => {
+  const tasks: TaskItem[] = [];
+  let currentParent: TaskItem | null = null;
+
+  (md || "").split("\n").forEach((line) => {
     const m = line.match(TASK_RE);
-    if (!m) return acc;
-    acc.push({
-      id: `t${index}`,
-      done: m[1] === "x",
-      label: m[2].trim(),
-      priority: (m[4] as TaskItem["priority"]) || "medium",
-      due: m[6] || "",
-    });
-    return acc;
-  }, []);
+    if (!m) return;
+
+    const isChild = m[1].length > 0;
+    const id = isChild && currentParent
+      ? `${currentParent.id}-${currentParent.children.length + 1}`
+      : `t${tasks.length + 1}`;
+    const task: TaskItem = {
+      id,
+      done: m[2] === "x",
+      label: m[3].trim(),
+      priority: (m[5] as TaskItem["priority"]) || "medium",
+      due: m[7] || "",
+      completedAt: m[9] || "",
+      children: [],
+    };
+
+    if (isChild && currentParent) {
+      currentParent.children.push(task);
+    } else {
+      tasks.push(task);
+      currentParent = task;
+    }
+  });
+
+  return tasks;
 }
 
 export interface NoteBlock {
