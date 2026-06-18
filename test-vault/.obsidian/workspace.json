@@ -4,11 +4,11 @@
     "type": "split",
     "children": [
       {
-        "id": "7c290868071f632a",
+        "id": "d2b0e78142e871ee",
         "type": "tabs",
         "children": [
           {
-            "id": "e85795d9444abc25",
+            "id": "3ea55fc88ac8ed04",
             "type": "leaf",
             "state": {
               "type": "sideloom-dashboard-view",
@@ -176,8 +176,9 @@
       "sideloom:打开 Sideloom": false
     }
   },
-  "active": "e85795d9444abc25",
+  "active": "3ea55fc88ac8ed04",
   "lastOpenFiles": [
+    "90-系统管理/20-模板规范/Sideloom首页规范.md",
     "40-输入输出/40-日常记录/待办清单/sideloom-tasks.md",
     "10-项目执行/20260608-Sideloom-首页改造.md",
     "20-能力领域/运维部署知识地图.md",
@@ -206,7 +207,6 @@
     "99-历史归档",
     "98-附件资源/README.md",
     "98-附件资源",
-    "90-系统管理/20-模板规范/标签与属性规范.md",
     "90-系统管理/20-模板规范",
     "90-系统管理/10-模板",
     "90-系统管理",

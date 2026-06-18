@@ -16,7 +16,7 @@
   },
   "taskOutputFolder": "40-输入输出/40-日常记录/待办清单",
   "modeSelected": true,
-  "syncMode": false,
+  "syncMode": true,
   "coreLaunch": {
     "mode": "managed",
     "binaryPath": "",
@@ -39,6 +39,11 @@
     "inbox": {
       "folder": "00-收件箱/00-快速记录",
       "staleDays": 7,
+      "limit": 6
+    },
+    "projects": {
+      "folder": "",
+      "indexFile": "",
       "limit": 6
     },
     "knowledgeMaps": [
