@@ -26,6 +26,13 @@ type PanelKey = "clock" | "notes" | "todos";
 const PANEL_ORDER: PanelKey[] = ["clock", "notes", "todos"];
 const PANEL_LABELS: Record<PanelKey, string> = { clock: "⏰ 时间", notes: "📝 笔记", todos: "📋 待办" };
 
+type ActiveNote = {
+  path: string;
+  title: string;
+  content: string;
+  blocks: NoteBlock[];
+};
+
 function getPlus(): any {
   return typeof window !== "undefined" ? (window as any).plus : undefined;
 }
@@ -80,7 +87,8 @@ export function DashboardPage() {
 
   const [tasksMap, setTasksMap] = useState<Map<string, TaskItem[]>>(new Map());
   const [activeList, setActiveList] = useState<string>("主清单");
-  const [noteBlocks, setNoteBlocks] = useState<NoteBlock[]>([]);
+  const [activeNote, setActiveNote] = useState<ActiveNote | null>(null);
+  const [noteStatus, setNoteStatus] = useState<"idle" | "loading" | "error">("idle");
   const [lastSync, setLastSync] = useState("");
   const [mobilePanel, setMobilePanel] = useState<"clock" | "notes" | "todos">("clock");
 
@@ -126,6 +134,18 @@ export function DashboardPage() {
 
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [showInstall, setShowInstall] = useState(false);
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent<{ panel?: PanelKey }>).detail;
+      const panel = detail?.panel;
+      if (!panel) return;
+      setMobilePanel(panel);
+      scrollToPanel(panel);
+    };
+    document.addEventListener("sideloom:panel-switch", handler as EventListener);
+    return () => document.removeEventListener("sideloom:panel-switch", handler as EventListener);
+  }, [scrollToPanel]);
 
   useEffect(() => {
     const handler = (e: any) => {
@@ -221,10 +241,23 @@ export function DashboardPage() {
         wsSend({ type: "kanban:ack", payload: {} });
       }
 
+      if (msg.type === "note:error") {
+        const { path, message } = msg.payload as { path?: string; message?: string };
+        setActiveNote(null);
+        setNoteStatus("error");
+        setLastSync(new Date().toLocaleTimeString("zh-CN", { hour12: false }));
+      }
+
       if (msg.type === "note:update" || msg.type === "note:sync") {
-        const { content } = msg.payload as { title?: string; content?: string };
-        if (content) {
-          setNoteBlocks(parseMarkdown(content));
+        const { path, title, content } = msg.payload as { path?: string; title?: string; content?: string };
+        if (typeof content === "string") {
+          setActiveNote({
+            path: path || "",
+            title: title || (path?.split("/").pop() ?? "?????"),
+            content,
+            blocks: parseMarkdown(content),
+          });
+          setNoteStatus("idle");
         }
         setLastSync(new Date().toLocaleTimeString("zh-CN", { hour12: false }));
       }
@@ -270,7 +303,14 @@ export function DashboardPage() {
       { id: "d5", label: "学习设计系统", priority: "medium", due: "2026-06-03", done: false, completedAt: "", children: [] },
     ]);
     setTasksMap(demoMap);
-    setNoteBlocks(parseMarkdown("## 今日重点\n\n### 上午\n- 完成 Core 的 WebSocket Hub\n- 修复推送时序问题\n\n### 下午\n- 手机端 UI 开发\n- 三端联调测试"));
+    const demoContent = "## 今日重点\n\n### 上午\n- 完成 Core 的 WebSocket Hub\n- 修复推送时序问题\n\n### 下午\n- 手机端 UI 开发\n- 三端联调测试";
+    setActiveNote({
+      path: "demo/today.md",
+      title: "今日重点",
+      content: demoContent,
+      blocks: parseMarkdown(demoContent),
+    });
+    setNoteStatus("idle");
     setLastSync(new Date().toLocaleTimeString("zh-CN", { hour12: false }));
   }, [isDemo]);
 
@@ -496,8 +536,8 @@ export function DashboardPage() {
           <div className="embla" ref={emblaRef}>
             <div className="embla__container">
               <div className="embla__slide"><ClockPomoPanel pomoFocusMin={pomoFocusMin} pomoBreakMin={pomoBreakMin} pomoSeconds={pomoSeconds} pomoTotal={pomoTotal} pomoRunning={pomoRunning} pomoMode={pomoMode} pomoSetup={pomoSetup} analogAngles={analogAngles} clockTime={clockTime} clockSeconds={clockSeconds} dateSolar={dateSolar} dateLunar={dateLunar} pomoStart={pomoStart} pomoPause={pomoPause} pomoReset={pomoReset} pomoSaveSettings={(f,b) => pomoSaveSettings(f,b)} setPomoSetup={setPomoSetup} /></div>
-              <div className="embla__slide"><NotesPanel noteBlocks={noteBlocks} /></div>
-              <div className="embla__slide"><TodosPanel todos={activeTasks} doneCount={doneCount} totalCount={activeTaskTotal} sortMode={sortMode} cycleSort={cycleSort} tasksMap={tasksMap} activeList={activeList} setActiveList={setActiveList} isDemo={isDemo} connected={connected} setTasksMap={setTasksMap} /></div>
+              <div className="embla__slide"><NotesPanel activeNote={activeNote} noteStatus={noteStatus} /></div>
+              <div className="embla__slide"><TodosPanel todos={activeTasks} doneCount={doneCount} totalCount={activeTaskTotal} sortMode={sortMode} cycleSort={cycleSort} tasksMap={tasksMap} activeList={activeList} setActiveList={setActiveList} isDemo={isDemo} connected={connected} setTasksMap={setTasksMap} setNoteStatus={setNoteStatus} activeNotePath={activeNote?.path ?? ""} /></div>
             </div>
           </div>
         ) : null}
@@ -506,8 +546,8 @@ export function DashboardPage() {
         {effectiveLayout === "landscape" ? (
           <>
             <ClockPomoPanel pomoFocusMin={pomoFocusMin} pomoBreakMin={pomoBreakMin} pomoSeconds={pomoSeconds} pomoTotal={pomoTotal} pomoRunning={pomoRunning} pomoMode={pomoMode} pomoSetup={pomoSetup} analogAngles={analogAngles} clockTime={clockTime} clockSeconds={clockSeconds} dateSolar={dateSolar} dateLunar={dateLunar} pomoStart={pomoStart} pomoPause={pomoPause} pomoReset={pomoReset} pomoSaveSettings={(f,b) => pomoSaveSettings(f,b)} setPomoSetup={setPomoSetup} />
-            <NotesPanel noteBlocks={noteBlocks} />
-            <TodosPanel todos={activeTasks} doneCount={doneCount} totalCount={activeTaskTotal} sortMode={sortMode} cycleSort={cycleSort} tasksMap={tasksMap} activeList={activeList} setActiveList={setActiveList} isDemo={isDemo} connected={connected} setTasksMap={setTasksMap} />
+            <NotesPanel activeNote={activeNote} noteStatus={noteStatus} />
+            <TodosPanel todos={activeTasks} doneCount={doneCount} totalCount={activeTaskTotal} sortMode={sortMode} cycleSort={cycleSort} tasksMap={tasksMap} activeList={activeList} setActiveList={setActiveList} isDemo={isDemo} connected={connected} setTasksMap={setTasksMap} setNoteStatus={setNoteStatus} activeNotePath={activeNote?.path ?? ""} />
           </>
         ) : null}
 
@@ -698,15 +738,19 @@ function ClockPomoPanel(props: {
   );
 }
 
-function NotesPanel({ noteBlocks }: { noteBlocks: NoteBlock[] }) {
+function NotesPanel({ activeNote, noteStatus }: { activeNote: ActiveNote | null; noteStatus: "idle" | "loading" | "error" }) {
   return (
     <div className="card kanban-card panel-notes">
       <div className="card-scroll">
         <div className="note-view">
-          {noteBlocks.length === 0 ? (
-            <div className="task-empty">等待 Obsidian 推送笔记…</div>
+          {noteStatus === "loading" ? (
+            <div className="task-empty">????????...</div>
+          ) : noteStatus === "error" ? (
+            <div className="task-empty">????????</div>
+          ) : !activeNote || activeNote.blocks.length === 0 ? (
+            <div className="task-empty">?? Obsidian ????...</div>
           ) : (
-            noteBlocks.map((b, i) => {
+            activeNote.blocks.map((b: NoteBlock, i: number) => {
               if (b.type === "h1") return <h2 key={i} className="note-h1" dangerouslySetInnerHTML={{ __html: b.value }} />;
               if (b.type === "h2") return <h3 key={i} className="note-h2" dangerouslySetInnerHTML={{ __html: b.value }} />;
               if (b.type === "h3") return <h4 key={i} className="note-h3" dangerouslySetInnerHTML={{ __html: b.value }} />;
@@ -721,16 +765,16 @@ function NotesPanel({ noteBlocks }: { noteBlocks: NoteBlock[] }) {
                   {b.tableHeader && b.tableHeader.length > 0 && (
                     <thead>
                       <tr>
-                        {b.tableHeader.map((cell, ci) => (
+                        {b.tableHeader.map((cell: string, ci: number) => (
                           <th key={ci} style={b.tableAligns?.[ci] && b.tableAligns[ci] !== "left" ? { textAlign: b.tableAligns[ci] } : undefined}>{cell}</th>
                         ))}
                       </tr>
                     </thead>
                   )}
                   <tbody>
-                    {b.tableRows?.map((row, ri) => (
+                    {b.tableRows?.map((row: string[], ri: number) => (
                       <tr key={ri}>
-                        {row.map((cell, ci) => (
+                        {row.map((cell: string, ci: number) => (
                           <td key={ci} style={b.tableAligns?.[ci] && b.tableAligns[ci] !== "left" ? { textAlign: b.tableAligns[ci] } : undefined}>{cell}</td>
                         ))}
                       </tr>
@@ -761,6 +805,8 @@ function TodosPanel(props: {
   isDemo: boolean;
   connected: boolean;
   setTasksMap: React.Dispatch<React.SetStateAction<Map<string, TaskItem[]>>>;
+  setNoteStatus: React.Dispatch<React.SetStateAction<"idle" | "loading" | "error">>;
+  activeNotePath: string;
 }) {
   const sorted = () => {
     const list = props.todos;
@@ -787,7 +833,6 @@ function TodosPanel(props: {
         payload: {
           listName: props.activeList,
           taskId: task.id,
-          label: task.label,
           done: !task.done,
           completedAt: new Date().toISOString().slice(0, 10),
         },
@@ -797,6 +842,25 @@ function TodosPanel(props: {
       const next = new Map(prev);
       next.set(props.activeList, toggleTaskInTree(next.get(props.activeList) || [], task.id));
       return next;
+    });
+  };
+
+  const openRef = (path: string) => {
+    const normalizedPath = normalizeNotePath(path);
+    if (!normalizedPath) return;
+    if (normalizeNotePath(props.activeNotePath) === normalizedPath) return;
+    if (props.isDemo) return;
+    if (!props.connected) {
+      props.setNoteStatus("error");
+      return;
+    }
+    props.setNoteStatus("loading");
+    if (typeof window !== "undefined" && window.matchMedia("(orientation: portrait)").matches) {
+      document.dispatchEvent(new CustomEvent("sideloom:panel-switch", { detail: { panel: "notes" } }));
+    }
+    wsSend({
+      type: "note:request",
+      payload: { path: normalizedPath },
     });
   };
 
@@ -820,40 +884,55 @@ function TodosPanel(props: {
         {props.todos.length === 0 ? (
           <div className="task-empty">等待 Obsidian 推送待办清单</div>
         ) : (
-          sorted().map((task) => <TaskRow key={task.id} task={task} onToggle={toggleTask} />)
+          sorted().map((task) => <TaskRow key={task.id} task={task} onToggle={toggleTask} onOpenRef={openRef} activeNotePath={props.activeNotePath} />)
         )}
       </div>
     </div>
   );
 }
 
-function TaskRow({ task, onToggle, isChild = false }: { task: TaskItem; onToggle: (task: TaskItem) => void; isChild?: boolean }) {
+function TaskRow({ task, onToggle, onOpenRef, activeNotePath, isChild = false }: { task: TaskItem; onToggle: (task: TaskItem) => void; onOpenRef: (path: string) => void; activeNotePath: string; isChild?: boolean }) {
   const display = getTaskDisplay(task.label);
   const childDone = task.children.filter((child) => child.done).length;
   const childTotal = task.children.length;
 
   return (
-    <div className={`task-item ${task.done ? "done" : ""} ${isChild ? "subtask" : ""}`} role="button" tabIndex={0}
-      aria-label={`${task.done ? "已完成：" : ""}${display.text}`}
-      onClick={(e) => { e.stopPropagation(); onToggle(task); }}
-      onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); onToggle(task); } }}>
-      <div className="task-check" aria-hidden="true">{task.done ? "✓" : ""}</div>
-      <div className="task-body">
-        <span className="task-label">{display.text}</span>
-        {display.refs.length > 0 && (
-          <div className="task-refs">
-            {display.refs.map((ref) => <span className="task-ref" key={ref.path}>{ref.title}</span>)}
+    <div className={`task-node ${isChild ? "subtask-node" : ""}`}>
+      <div
+        className={`task-item ${task.done ? "done" : ""} ${isChild ? "subtask" : ""}`}
+        role="button"
+        tabIndex={0}
+        aria-label={`${task.done ? "已完成" : "未完成"} ${display.text}`}
+        onClick={(e) => { e.stopPropagation(); onToggle(task); }}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); onToggle(task); } }}
+      >
+        <div className="task-check" aria-hidden="true">{task.done ? "✓" : ""}</div>
+        <div className="task-body">
+          <span className="task-label">{display.text}</span>
+          {display.refs.length > 0 && (
+            <div className="task-refs">
+              {display.refs.map((ref) => (
+                <button
+                  type="button"
+                  className={`task-ref ${normalizeNotePath(activeNotePath) === normalizeNotePath(ref.path) ? "active" : ""}`}
+                  key={ref.path}
+                  onClick={(e) => { e.stopPropagation(); e.preventDefault(); onOpenRef(ref.path); }}
+                >
+                  {ref.title}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="task-meta">
+            <span className={`task-priority ${task.priority}`}>{PRIO_LABEL[task.priority]}</span>
+            {task.due && <span className="task-due">{task.due}</span>}
+            {!isChild && childTotal > 0 && <span className="task-progress">{childDone}/{childTotal}</span>}
           </div>
-        )}
-        <div className="task-meta">
-          <span className={`task-priority ${task.priority}`}>{PRIO_LABEL[task.priority]}</span>
-          {task.due && <span className="task-due">{task.due}</span>}
-          {!isChild && childTotal > 0 && <span className="task-progress">{childDone}/{childTotal}</span>}
         </div>
       </div>
       {!isChild && task.children.length > 0 && (
         <div className="subtask-list">
-          {task.children.map((child) => <TaskRow key={child.id} task={child} onToggle={onToggle} isChild />)}
+          {task.children.map((child) => <TaskRow key={child.id} task={child} onToggle={onToggle} onOpenRef={onOpenRef} activeNotePath={activeNotePath} isChild />)}
         </div>
       )}
     </div>
@@ -889,3 +968,11 @@ function getTaskDisplay(label: string): { text: string; refs: { title: string; p
     .trim();
   return { text: text || label, refs };
 }
+
+function normalizeNotePath(path: string): string {
+  return String(path || "")
+    .trim()
+    .replace(/\\/g, "/")
+    .replace(/\.md$/i, "");
+}
+

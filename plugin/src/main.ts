@@ -1,4 +1,4 @@
-import { Plugin, Notice } from "obsidian";
+﻿import { Plugin, Notice } from "obsidian";
 import { DashboardView, VIEW_TYPE_SIDELOOM } from "./view";
 import {
   SideloomSettingTab,
@@ -294,6 +294,10 @@ export default class SideloomPlugin extends Plugin {
         this.handleTaskUpdate(msg.payload);
         break;
       }
+      case "note:request": {
+        this.pushNoteByPath(msg.payload.path, msg.payload.targetDisplayId);
+        break;
+      }
     }
   }
 
@@ -326,17 +330,47 @@ export default class SideloomPlugin extends Plugin {
     return true;
   }
 
-  sendNoteSync(title: string, content: string): boolean {
+  sendNoteSync(title: string, content: string, path?: string, targetDisplayId?: string): boolean {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
-    console.log("[Sideloom] Plugin: sendNoteSync", { title, contentLength: content.length });
+    console.log("[Sideloom] Plugin: sendNoteSync", { title, path, contentLength: content.length, targetDisplayId });
     this.ws.send(JSON.stringify({
       type: "note:sync",
-      payload: { title, content },
+      payload: { title, path, content, targetDisplayId },
     }));
     return true;
   }
 
-  async handleTaskUpdate(payload: { listName: string; taskId?: string; label: string; done: boolean; completedAt?: string }) {
+  sendNoteError(path: string, message: string, targetDisplayId?: string): boolean {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+    this.ws.send(JSON.stringify({
+      type: "note:error",
+      payload: { path, message, targetDisplayId },
+    }));
+    return true;
+  }
+
+  async pushNoteByPath(path: string, targetDisplayId?: string) {
+    if (!path) return;
+    const normalizedPath = String(path).trim().replace(/\\/g, "/").replace(/\.md$/i, "");
+    const vaultPath = `${normalizedPath}.md`;
+    try {
+      const file = this.app.vault.getAbstractFileByPath(vaultPath);
+      if (!file) {
+        this.sendNoteError(normalizedPath, "note_not_found", targetDisplayId);
+        new Notice(`Sideloom: 未找到文档 ${vaultPath}`);
+        return;
+      }
+      const content = await this.app.vault.adapter.read(vaultPath);
+      const title = normalizedPath.split("/").pop() || normalizedPath;
+      this.sendNoteSync(title, content, normalizedPath, targetDisplayId);
+    } catch (e) {
+      console.error("[Sideloom] Plugin: pushNoteByPath failed", e);
+      this.sendNoteError(normalizedPath, "note_read_failed", targetDisplayId);
+      new Notice("Sideloom: 推送关联文档失败");
+    }
+  }
+
+  async handleTaskUpdate(payload: { listName: string; taskId?: string; label?: string; done: boolean; completedAt?: string }) {
     const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_SIDELOOM);
     for (const leaf of leaves) {
       const view = leaf.view as DashboardView;
@@ -384,3 +418,4 @@ export default class SideloomPlugin extends Plugin {
     if (this.themeObserver) this.themeObserver.disconnect();
   }
 }
+

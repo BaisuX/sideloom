@@ -55,9 +55,11 @@ const DEFAULT_TASKS: TaskItem[] = [
   { id: "t4", label: "整理灵感笔记分类标签", priority: "low", due: "2026-06-03", done: false, completedAt: "", children: [] },
 ];
 
-let taskIdCounter = 10;
+function createStableTaskId(): string {
+  return `tsk_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
 
-const TASK_LINE_RE = /^(\s*)- \[(.)\] (.+?)( \| priority:(high|medium|low))?( \| due:(\d{4}-\d{2}-\d{2}))?( \| completed:(\d{4}-\d{2}-\d{2}))?\s*$/;
+const TASK_LINE_RE = /^(\s*)- \[(.)\] (.+?)( \| id:([A-Za-z0-9_-]+))?( \| priority:(high|medium|low))?( \| due:(\d{4}-\d{2}-\d{2}))?( \| completed:(\d{4}-\d{2}-\d{2}))?\s*$/;
 
 export class DashboardView extends ItemView {
   private plugin: SideloomPlugin;
@@ -215,24 +217,26 @@ this.updateTime();
 
   private taskToMarkdown(t: TaskItem, indent = ""): string {
     const check = t.done ? "x" : " ";
-    const meta = [`priority:${t.priority}`];
+    const meta = [`id:${t.id}`, `priority:${t.priority}`];
     if (t.due) meta.push(`due:${t.due}`);
     if (t.done && t.completedAt) meta.push(`completed:${t.completedAt}`);
     return `${indent}- [${check}] ${t.label} | ${meta.join(" | ")}`;
   }
 
-  private parseTaskLine(line: string, id: string): { task: TaskItem; isChild: boolean } | null {
+  private parseTaskLine(line: string, fallbackId: string): { task: TaskItem; isChild: boolean; usedFallbackId: boolean } | null {
     const m = line.match(TASK_LINE_RE);
     if (!m) return null;
+    const parsedId = m[5] || fallbackId;
     return {
       isChild: m[1].length > 0,
+      usedFallbackId: !m[5],
       task: {
-        id,
+        id: parsedId,
         done: m[2] === "x",
         label: m[3].trim(),
-        priority: (m[5] as TaskItem["priority"]) || "medium",
-        due: m[7] || "",
-        completedAt: m[9] || "",
+        priority: (m[7] as TaskItem["priority"]) || "medium",
+        due: m[9] || "",
+        completedAt: m[11] || "",
         children: [],
       },
     };
@@ -244,13 +248,15 @@ this.updateTime();
       const lines = raw.split("\n");
       const parsed: TaskItem[] = [];
       let currentParent: TaskItem | null = null;
+      let needsMigration = false;
       for (const line of lines) {
-        const parentId = `t${parsed.length + 1}`;
+        const parentId = createStableTaskId();
         const childId = currentParent
-          ? `${currentParent.id}-${currentParent.children.length + 1}`
+          ? createStableTaskId()
           : parentId;
         const parsedLine = this.parseTaskLine(line, line.match(/^\s+/) ? childId : parentId);
         if (!parsedLine) continue;
+        needsMigration = needsMigration || parsedLine.usedFallbackId;
         if (parsedLine.isChild && currentParent) {
           currentParent.children.push(parsedLine.task);
         } else {
@@ -260,9 +266,11 @@ this.updateTime();
       }
       if (parsed.length > 0) {
         this.tasks = parsed;
-        taskIdCounter = parsed.length + 10;
       } else {
         this.tasks = [];
+      }
+      if (needsMigration) {
+        await this.saveTasksToFile();
       }
       await this.archiveOldTasks();
       return;
@@ -801,9 +809,9 @@ this.updateTime();
 
   // ---- Task Management ----
 
-  async applyTaskUpdate(payload: { listName: string; taskId?: string; label: string; done: boolean; completedAt?: string }) {
+  async applyTaskUpdate(payload: { listName: string; taskId?: string; label?: string; done: boolean; completedAt?: string }) {
     const task = payload.taskId
-      ? this.findTaskById(payload.taskId)?.task || this.tasks.find((t) => t.label === payload.label)
+      ? this.findTaskById(payload.taskId)?.task
       : this.tasks.find((t) => t.label === payload.label);
     if (!task) return;
     if (task.done === payload.done) return;
@@ -818,7 +826,7 @@ this.updateTime();
   }
 
   private async addTask(label: string, priority: TaskItem["priority"], due: string) {
-    const id = `t${taskIdCounter++}`;
+    const id = createStableTaskId();
     this.tasks.push({ id, label, priority, due, done: false, completedAt: "", children: [] });
     await this.saveTasksToFile();
     this.refreshTaskList();
@@ -834,7 +842,7 @@ this.updateTime();
       new Notice(`Sideloom: 子任务截止日期不能晚于父任务（${parent.due}）`);
       return;
     }
-    const id = `${parent.id}-${parent.children.length + 1}`;
+    const id = createStableTaskId();
     parent.children.push({
       id,
       label: refPath ? `${trimmed} [[${refPath}]]` : trimmed,

@@ -137,11 +137,48 @@ function handleMessage(client: ClientInfo, msg: WSMessage) {
     }
 
     case "note:sync": {
-      broadcastToDisplays({
+      const targetId = msg.payload.targetDisplayId as string | undefined;
+      const noteMsg: WSMessage = {
         type: "note:update",
         payload: {
+          path: msg.payload.path,
           title: msg.payload.title,
           content: msg.payload.content,
+        },
+      };
+
+      if (targetId) {
+        sendToDisplay(targetId, noteMsg);
+      } else {
+        broadcastToDisplays(noteMsg);
+      }
+      break;
+    }
+
+    case "note:error": {
+      const targetId = msg.payload.targetDisplayId as string | undefined;
+      const errorMsg: WSMessage = {
+        type: "note:error",
+        payload: {
+          path: msg.payload.path,
+          message: msg.payload.message,
+        },
+      };
+
+      if (targetId) {
+        sendToDisplay(targetId, errorMsg);
+      } else {
+        broadcastToDisplays(errorMsg);
+      }
+      break;
+    }
+
+    case "note:request": {
+      broadcastToProducers({
+        type: "note:request",
+        payload: {
+          path: msg.payload.path,
+          targetDisplayId: client.id,
         },
       });
       break;

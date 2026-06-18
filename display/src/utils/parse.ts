@@ -1,6 +1,6 @@
 const TAG_LABEL: Record<string, string> = { work: "工作", life: "生活", study: "学习" };
 const PRIO_LABEL: Record<string, string> = { high: "高", medium: "中", low: "低" };
-const TASK_RE = /^(\s*)- \[(.)\] (.+?)( \| priority:(high|medium|low))?( \| due:(\d{4}-\d{2}-\d{2}))?( \| completed:(\d{4}-\d{2}-\d{2}))?\s*$/;
+const TASK_RE = /^(\s*)- \[(.)\] (.+?)( \| id:([A-Za-z0-9_-]+))?( \| priority:(high|medium|low))?( \| due:(\d{4}-\d{2}-\d{2}))?( \| completed:(\d{4}-\d{2}-\d{2}))?\s*$/;
 
 export interface TaskItem {
   id: string;
@@ -15,22 +15,21 @@ export interface TaskItem {
 export function parseTasks(md: string): TaskItem[] {
   const tasks: TaskItem[] = [];
   let currentParent: TaskItem | null = null;
+  let fallbackCounter = 0;
 
   (md || "").split("\n").forEach((line) => {
     const m = line.match(TASK_RE);
     if (!m) return;
 
     const isChild = m[1].length > 0;
-    const id = isChild && currentParent
-      ? `${currentParent.id}-${currentParent.children.length + 1}`
-      : `t${tasks.length + 1}`;
+    const id = m[5] || `legacy_${++fallbackCounter}`;
     const task: TaskItem = {
       id,
       done: m[2] === "x",
       label: m[3].trim(),
-      priority: (m[5] as TaskItem["priority"]) || "medium",
-      due: m[7] || "",
-      completedAt: m[9] || "",
+      priority: (m[7] as TaskItem["priority"]) || "medium",
+      due: m[9] || "",
+      completedAt: m[11] || "",
       children: [],
     };
 
