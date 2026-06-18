@@ -41,11 +41,6 @@
       "staleDays": 7,
       "limit": 6
     },
-    "projects": {
-      "folder": "10-项目执行",
-      "indexFile": "10-项目执行/项目总览.md",
-      "limit": 6
-    },
     "knowledgeMaps": [
       {
         "title": "能力地图",
@@ -57,7 +52,7 @@
       },
       {
         "title": "运维部署知识地图",
-        "path": "20-能力领域/运维部署知识地图.md"
+        "path": "20"
       }
     ],
     "reviews": [

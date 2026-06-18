@@ -4,11 +4,11 @@
     "type": "split",
     "children": [
       {
-        "id": "0842ce951c075f45",
+        "id": "7c290868071f632a",
         "type": "tabs",
         "children": [
           {
-            "id": "45f29c64f6751534",
+            "id": "e85795d9444abc25",
             "type": "leaf",
             "state": {
               "type": "sideloom-dashboard-view",
@@ -162,7 +162,7 @@
       }
     ],
     "direction": "horizontal",
-    "width": 370.5
+    "width": 366.5
   },
   "left-ribbon": {
     "hiddenItems": {
@@ -176,11 +176,11 @@
       "sideloom:打开 Sideloom": false
     }
   },
-  "active": "45f29c64f6751534",
+  "active": "e85795d9444abc25",
   "lastOpenFiles": [
+    "40-输入输出/40-日常记录/待办清单/sideloom-tasks.md",
     "10-项目执行/20260608-Sideloom-首页改造.md",
     "20-能力领域/运维部署知识地图.md",
-    "40-输入输出/40-日常记录/待办清单/sideloom-tasks.md",
     "30-知识资源/工具资源.md",
     "10-项目执行/20260530-NewAPI-Docker-部署.md",
     "README.md",
